@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tavira — The Infrastructure Wager</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#1a2744;--gold:#c8962d;--teal:#2a7d6b;--burg:#7d2a3a;
+  --light:#f5f3ef;--mid:#e0dbd2;--text:#2c2c2c;--muted:#666;
+  --shadow:0 2px 10px rgba(0,0,0,0.10);
+}
+body{font-family:Georgia,serif;background:var(--light);color:var(--text);min-height:100vh;line-height:1.75}
+p+p{margin-top:.8em}
+header{background:var(--navy);color:#fff;padding:1rem 1.5rem;position:sticky;top:0;z-index:200;
+  display:flex;justify-content:space-between;align-items:center;box-shadow:var(--shadow)}
+header h1{font-size:1.05rem;font-weight:normal;letter-spacing:.04em;cursor:pointer}
+header h1:hover em{text-decoration:underline;text-underline-offset:3px}
+header h1 em{font-style:italic;color:var(--gold)}
+.header-right{display:flex;gap:.6rem;align-items:center}
+.dots{display:flex;gap:5px;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.25);transition:background .3s}
+.dot.done{background:rgba(255,255,255,.6)}
+.dot.now{background:var(--gold)}
+.notes-toggle-btn{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);
+  border-radius:5px;padding:.3rem .75rem;font-size:.78rem;font-family:sans-serif;cursor:pointer;
+  letter-spacing:.04em;transition:background .2s}
+.notes-toggle-btn:hover{background:rgba(255,255,255,.22)}
+.notes-toggle-btn.active{background:var(--gold);border-color:var(--gold);color:#fff}
+.notes-panel{position:fixed;top:0;right:0;height:100vh;width:360px;max-width:95vw;
+  background:#fff;box-shadow:-4px 0 24px rgba(0,0,0,.18);z-index:300;
+  display:flex;flex-direction:column;transform:translateX(100%);transition:transform .25s ease}
+.notes-panel.open{transform:translateX(0)}
+.notes-header{background:var(--navy);color:#fff;padding:.9rem 1.1rem;
+  display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.notes-header span{font-size:.95rem;letter-spacing:.04em}
+.notes-close{background:none;border:none;color:#fff;font-size:1.3rem;cursor:pointer;line-height:1;padding:.1rem .3rem}
+.notes-body{overflow-y:auto;flex:1;padding:1rem}
+.notes-round{margin-bottom:1.2rem}
+.notes-round-label{font-family:sans-serif;font-size:.68rem;text-transform:uppercase;
+  letter-spacing:.1em;color:var(--muted);margin-bottom:.4rem;padding-bottom:.3rem;
+  border-bottom:1px solid var(--mid)}
+.notes-round textarea{width:100%;min-height:80px;border:1px solid var(--mid);border-radius:5px;
+  padding:.6rem .75rem;font-family:Georgia,serif;font-size:.84rem;color:var(--text);
+  line-height:1.6;resize:vertical;background:#fdfcfa}
+.notes-round textarea:focus{outline:none;border-color:var(--navy)}
+.notes-empty{font-size:.85rem;color:var(--muted);font-style:italic;padding:.5rem 0}
+.notes-hint{font-size:.75rem;color:var(--muted);font-style:italic;margin-top:.6rem;line-height:1.5}
+main{max-width:760px;margin:1.8rem auto;padding:0 1.25rem}
+.card{background:#fff;border-radius:8px;padding:1.5rem;box-shadow:var(--shadow);margin-bottom:1.4rem}
+.card h2{font-size:1.45rem;color:var(--navy);margin-bottom:.3rem}
+.sub{font-size:.75rem;font-family:sans-serif;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-bottom:.35rem}
+.years{font-size:.85rem;font-style:italic;color:var(--muted);margin-bottom:1rem}
+.slabel{font-size:.7rem;font-family:sans-serif;text-transform:uppercase;letter-spacing:.1em;
+  padding-bottom:.45rem;border-bottom:2px solid;margin-bottom:.85rem}
+.slabel.world{color:var(--navy);border-color:var(--navy)}
+.slabel.brief{border-color:currentColor}
+.slabel.dec{color:#777;border-color:#ddd}
+.dashboard{background:var(--navy);border-radius:8px;padding:1.2rem 1.5rem;margin-bottom:1.4rem;
+  box-shadow:var(--shadow)}
+.dash-title{font-size:.68rem;font-family:sans-serif;text-transform:uppercase;letter-spacing:.1em;
+  color:rgba(255,255,255,.5);margin-bottom:1rem}
+.dash-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}
+.dash-item{background:rgba(255,255,255,.06);border-radius:6px;padding:.85rem 1rem}
+.dash-label{font-size:.68rem;font-family:sans-serif;text-transform:uppercase;letter-spacing:.08em;
+  color:rgba(255,255,255,.5);margin-bottom:.4rem}
+.dash-value{font-size:1.5rem;font-weight:bold;line-height:1;margin-bottom:.5rem}
+.dash-value.ok{color:#6bcb77}
+.dash-value.warn{color:#ffd93d}
+.dash-value.bad{color:#ff6b6b}
+.dash-bar-bg{background:rgba(255,255,255,.1);border-radius:100px;height:5px;margin-top:.4rem}
+.dash-bar-fill{height:5px;border-radius:100px;transition:width .5s ease}
+.dash-bar-fill.ok{background:#6bcb77}
+.dash-bar-fill.warn{background:#ffd93d}
+.dash-bar-fill.bad{background:#ff6b6b}
+.dash-sublabel{font-size:.65rem;color:rgba(255,255,255,.4);margin-top:.3rem;font-family:sans-serif}
+.rtag{display:inline-block;font-size:.68rem;font-family:sans-serif;text-transform:uppercase;
+  letter-spacing:.08em;padding:.18rem .55rem;border-radius:100px;margin-bottom:.6rem}
+.opts{display:flex;flex-direction:column;gap:.7rem;margin-top:.9rem}
+.opt{text-align:left;background:#fff;border:2px solid var(--mid);border-radius:7px;
+  padding:.9rem 1.1rem;cursor:pointer;width:100%;transition:all .18s;font-family:Georgia,serif}
+.opt:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.1)}
+.opt:disabled{cursor:default}
+.opt .letter{display:inline-flex;align-items:center;justify-content:center;
+  width:20px;height:20px;border-radius:50%;background:var(--mid);
+  font-family:sans-serif;font-weight:bold;font-size:.72rem;margin-right:.45rem;flex-shrink:0}
+.opt .lbl{font-weight:bold;font-size:.92rem}
+.opt .odesc{font-size:.83rem;color:var(--muted);margin-top:.3rem;margin-left:26px;line-height:1.5}
+.opt.chosen{opacity:1!important}
+.cbox{display:none;background:#fffbef;border:1px solid #dfc97a;border-radius:7px;
+  padding:1.1rem 1.25rem;margin-top:1rem}
+.cbox.show{display:block}
+.clabel{font-size:.7rem;font-family:sans-serif;text-transform:uppercase;letter-spacing:.1em;
+  color:var(--gold);margin-bottom:.4rem}
+.defalert{background:#fff8e1;border:1px solid #d4b800;border-radius:7px;
+  padding:.9rem 1.1rem;margin-bottom:1rem;font-size:.88rem;line-height:1.6}
+.defalert .dlabel{font-size:.68rem;font-family:sans-serif;text-transform:uppercase;
+  letter-spacing:.1em;color:#8a7000;margin-bottom:.3rem}
+.btn{display:block;margin:1.5rem auto 0;padding:.85rem 2.2rem;
+  background:var(--navy);color:#fff;border:none;border-radius:6px;
+  font-family:sans-serif;font-size:.95rem;cursor:pointer;transition:background .2s}
+.btn:hover{background:#2a3d6e}
+.btn-outline{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+.btn-outline:hover{background:var(--navy);color:#fff}
+.btn-sm{padding:.55rem 1.3rem;font-size:.82rem;margin:0}
+.back-btn{display:inline-flex;align-items:center;gap:.3rem;background:none;border:none;
+  color:var(--muted);font-family:sans-serif;font-size:.8rem;cursor:pointer;
+  padding:.3rem 0;margin-bottom:1rem;letter-spacing:.03em;transition:color .15s}
+.back-btn:hover{color:var(--navy)}
+.back-btn::before{content:'←';font-size:.9rem}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1.2rem;margin-top:1.5rem}
+.rcard{background:#fff;border-radius:8px;padding:1.35rem;box-shadow:var(--shadow);
+  cursor:pointer;border:3px solid transparent;transition:all .2s}
+.rcard:hover{transform:translateY(-3px);box-shadow:0 6px 18px rgba(0,0,0,.13)}
+.rcard .rname{font-size:.95rem;font-weight:bold;margin-bottom:.4rem}
+.rcard .rdesc{font-size:.82rem;color:var(--muted);line-height:1.5}
+.trail{background:var(--light);border-radius:6px;padding:1rem 1.1rem;margin-top:1.4rem;font-size:.84rem}
+.trail .tlabel{font-family:sans-serif;font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:.5rem}
+.titem{display:flex;gap:.6rem;margin-bottom:.35rem;line-height:1.45;align-items:baseline}
+.titem.clickable{cursor:pointer;border-radius:4px;padding:.3rem .4rem;margin:-.3rem -.4rem .05rem;transition:background .15s}
+.titem.clickable:hover{background:rgba(26,39,68,.08)}
+.tphase{color:var(--muted);white-space:nowrap;flex-shrink:0;font-family:sans-serif;font-size:.8rem}
+.treview{font-size:.7rem;color:var(--navy);font-family:sans-serif;margin-left:auto;opacity:.6;flex-shrink:0}
+.titem.clickable:hover .treview{opacity:1}
+.reflection-card{background:#f8f6f2;border:1px solid var(--mid);border-radius:8px;
+  padding:1.4rem 1.5rem;margin-bottom:1.4rem}
+.reflection-card h3{font-size:1rem;color:var(--navy);margin-bottom:1.1rem;font-weight:bold}
+.reflect-q{margin-bottom:1.2rem}
+.reflect-q label{display:block;font-size:.88rem;color:var(--text);margin-bottom:.4rem;line-height:1.6}
+.reflect-q label em{color:var(--muted)}
+.reflect-q textarea{width:100%;min-height:75px;border:1px solid var(--mid);border-radius:5px;
+  padding:.6rem .75rem;font-family:Georgia,serif;font-size:.84rem;line-height:1.6;
+  color:var(--text);resize:vertical;background:#fff}
+.reflect-q textarea:focus{outline:none;border-color:var(--navy)}
+.tip{border-bottom:1.5px dashed var(--gold);cursor:help;position:relative;color:inherit}
+.tip:hover .tip-box{display:block}
+.tip-box{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  width:260px;background:#1a2744;color:#fff;font-size:.76rem;line-height:1.55;
+  padding:.65rem .85rem;border-radius:6px;z-index:500;pointer-events:none;
+  box-shadow:0 4px 16px rgba(0,0,0,.3);font-family:sans-serif;font-style:normal;font-weight:normal}
+.tip-box::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);
+  border:5px solid transparent;border-top-color:#1a2744}
+.disclaimer{background:#edeae4;border-top:1px solid #d4cfc7;padding:.85rem 1.5rem;
+  text-align:center;font-size:.73rem;color:var(--muted);font-family:sans-serif;
+  line-height:1.65;margin-top:2rem}
+@media(max-width:620px){
+  main{padding:0 .9rem}.card{padding:1.1rem}header{padding:.8rem 1rem}
+  .dash-grid{grid-template-columns:repeat(2,1fr);gap:.5rem}
+  .dash-item{padding:.65rem .7rem}.dash-value{font-size:1.2rem}
+  .notes-panel{width:100vw}.rgrid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:420px){.rgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1 onclick="if(S.screen!=='prologue'){reset()}" title="Return to home"><em>Tavira</em> &mdash; The Infrastructure Wager</h1>
+  <div class="header-right">
+    <button class="notes-toggle-btn" id="notes-btn" onclick="toggleNotes()">&#128221; Notes</button>
+    <div class="dots" id="dots"></div>
+  </div>
+</header>
+<div class="notes-panel" id="notes-panel">
+  <div class="notes-header">
+    <span>&#128221; Your Notes</span>
+    <button class="notes-close" onclick="toggleNotes()">&#xd7;</button>
+  </div>
+  <div class="notes-body" id="notes-body">
+    <p class="notes-empty">Notes will appear here as you progress through each round.</p>
+  </div>
+</div>
+<div id="ibar" style="display:none"></div>
+<main id="main"></main>
+<div class="disclaimer">This simulation was built with AI assistance. AI tools can introduce errors in facts, figures, and economic dynamics. Do not rely on the specific details here &mdash; consult your class readings and other reputable sources for accurate information on sovereign debt, infrastructure finance, and development economics.</div>
+<script>
+// ── GLOSSARY ──────────────────────────────────────────────────────────────────
+const GLOSS={
+  'eurobond':'A bond issued by a government in a foreign currency (usually USD or EUR) on international capital markets. Gives access to large pools of private capital but exposes the borrower to exchange-rate risk and market sentiment.',
+  'sovereign spread':'The extra interest rate a country pays over a benchmark (usually US Treasuries) to borrow on international markets. Higher spread = higher perceived risk.',
+  'concessional loan':'A loan offered on below-market terms — lower interest rates, longer repayment periods, or grace periods. Often from multilateral lenders (World Bank, African Development Bank) or bilateral donors.',
+  'blend lending':'A financing structure that combines concessional loans with commercial financing, or mixes grant money with loans, to make projects viable that would not attract pure commercial finance.',
+  'infrastructure debt':'Debt taken on specifically to finance long-lived capital assets — roads, railways, ports, power plants. Often justified by expected economic returns but subject to optimistic traffic/revenue forecasts.',
+  'fiscal devolution':'The transfer of spending responsibilities and revenue authorities from central government to sub-national units (counties, states, regions). In Tavira, 47 counties receive constitutional allocations from the national budget.',
+  'crowding out':'When government borrowing absorbs available credit, pushing up interest rates and reducing the funds available for private sector investment.',
+  'NCR':'Northern Corridor Railway — Tavira\'s $2.8 billion standard-gauge railway financed by China EXIM Bank. Designed to cut freight costs from the port to the interior. Revenues fell well short of projections, creating a debt-service burden on the national budget.',
+  'debt service':'The total cash required to make scheduled principal and interest payments on outstanding debt in a given period.',
+  'original sin':'The inability of developing-country governments to borrow internationally in their own currency. Forces borrowing in hard currencies (USD, EUR), creating exchange-rate exposure.',
+  'hard currency':'A currency widely accepted in international trade and held as reserves — primarily USD, EUR, GBP, JPY. Contrasted with "soft" currencies that are not freely convertible.',
+  'import cover':'How many months of a country\'s imports could be paid from its foreign exchange reserves. Below 3 months is a warning sign; below 1.5 months signals crisis.',
+  'IMF program':'A formal lending arrangement between the IMF and a member country, typically involving a credit line in exchange for agreed economic policy adjustments (conditionality). Signals to markets that external support exists.',
+  'primary surplus':'When government revenue exceeds non-interest spending. A country running a primary surplus is generating enough revenue to cover its obligations before debt service — a key metric for debt sustainability.',
+  'debt restructuring':'A negotiated change to the terms of outstanding debt — maturity extension, interest rate reduction, or principal haircut — to make debt sustainable. Usually painful and reputationally costly.',
+  'RMB swap':'A bilateral currency swap arrangement between two central banks, allowing each to access the other\'s currency. China has established swap lines with several African central banks, including a notable arrangement in 2023.'
+};
+
+// ── RATINGS ───────────────────────────────────────────────────────────────────
+const RATINGS=['D','C','CC','CCC','B-','B','B+','BB-','BB','BB+','BBB-','BBB','BBB+','A-','A'];
+const RATING_START=8; // BB
+
+// ── DEFERRED CONSEQUENCES ────────────────────────────────────────────────────
+const DEF={
+  ncr_optimistic:{
+    label:'NCR Revenue Shortfall',
+    text:'Traffic volumes on the Northern Corridor Railway reach only 34% of the projections used to justify the loan. Freight operators find road haulage still cheaper on most routes. The government must cover debt service from the national budget.'
+  },
+  ncr_contract_terms:{
+    label:'Contract Clause Revealed',
+    text:'An investigative outlet publishes leaked contract terms showing the port as collateral for the NCR loan and a jurisdiction clause favouring Chinese courts. Public anger intensifies.'
+  },
+  eurobond_rollover:{
+    label:'Eurobond Rollover Pressure',
+    text:'The $750m Eurobond issued in Phase 2 is approaching maturity. Markets demand a 9.2% coupon to roll it over — double the original rate — squeezing the budget severely.'
+  },
+  county_wage_locked:{
+    label:'County Wage Bill Locked In',
+    text:'County governments — constitutionally protected — have used devolution funds almost entirely for wages, locking in recurrent spending. Central government cannot cut these transfers without a constitutional amendment.'
+  },
+  tourism_dependent:{
+    label:'Tourism Shock Amplified',
+    text:'Over-reliance on a single revenue stream means the pandemic-era collapse in arrivals hits Tavira harder than more diversified neighbours. Foreign exchange earnings drop 41% in a single year.'
+  },
+  imf_positive_1:{
+    label:'IMF Programme Approval',
+    text:'Successful negotiations secure a $2.3bn Extended Fund Facility. Markets respond: the sovereign spread narrows by 180 basis points and a short-term liquidity crisis is averted.'
+  },
+  imf_delayed_2:{
+    label:'IMF Review Delayed',
+    text:'The second review of the IMF programme stalls after the government misses a fiscal consolidation target. Disbursement is withheld. Uncertainty spikes in bond markets.'
+  },
+  protest_unresolved:{
+    label:'Protest Movement Escalates',
+    text:'Unresolved grievances over taxation, unemployment and perceived fiscal injustice fuel a second wave of street protests. Three counties suspend normal budget operations in solidarity.'
+  },
+  civil_society_coalition:{
+    label:'Audit Coalition Formed',
+    text:'Civil society groups form a formal debt-audit coalition, filing court papers to compel disclosure of all Chinese loan contracts. The case attracts international attention.'
+  },
+  ncr_honest:{
+    label:'Early Transparency Dividend',
+    text:'Publishing the NCR traffic data early, before the crisis, builds credibility with the IMF and multilateral lenders. Tavira is praised in donor circles for unusual fiscal transparency.'
+  }
+};
+
+// ── ROLES ─────────────────────────────────────────────────────────────────────
+const ROLES={
+  treasury:{
+    name:'Treasury Secretary',
+    desc:'You manage Tavira\'s public finances. Balancing infrastructure ambition, IMF conditionality, county claims, and a restless bond market.',
+    color:'#1a2744',bg:'#e8eaf0'
+  },
+  imf_chief:{
+    name:'IMF Mission Chief',
+    desc:'You lead the IMF\'s Article IV consultations and programme negotiations with Tavira. Your job is debt sustainability — but your leverage depends on how badly Tavira needs you.',
+    color:'#7d2a3a',bg:'#f5e8ea'
+  },
+  tea_farmer:{
+    name:'Tea Farmer — Rift Valley',
+    desc:'You grow tea on two acres of family land in the highlands. The railway was supposed to lower your export costs. The austerity it triggered is eating your margins.',
+    color:'#3d6b3a',bg:'#e8f0e8'
+  },
+  county_governor:{
+    name:'County Governor',
+    desc:'You lead one of Tavira\'s 47 counties, dependent on national transfers but accountable to local voters. Devolution gave you power — and a wage bill you can barely afford.',
+    color:'#2a6b7d',bg:'#e5f0f3'
+  },
+  ncr_director:{
+    name:'NCR Project Director',
+    desc:'You oversee the Northern Corridor Railway project. You know the real traffic numbers before the public does. What you choose to say — and when — defines the story.',
+    color:'#8b4e1c',bg:'#f5ede5'
+  },
+  civil_advocate:{
+    name:'Civil Society Advocate',
+    desc:'You lead a debt-transparency NGO. You believe citizens have a right to know the contract terms of public loans. Governments prefer you stay quiet.',
+    color:'#5a2d82',bg:'#ede5f5'
+  }
+};
+
+// ── PHASES ────────────────────────────────────────────────────────────────────
+const PHASES=[
+// PHASE 1
+{
+  name:'The New Architecture',
+  years:'2010 – 2013',
+  world:'Tavira emerges from its debt-relief decade with a clean credit record and optimistic growth. Infrastructure gaps are real — the port road is a bottleneck choking agricultural exports. A standard-gauge railway corridor is proposed: $2.8 billion, financed by China EXIM Bank on a 20-year term. Simultaneously, new international capital markets open: Tavira considers its first Eurobond. Development economists debate whether this is a growth leap or a debt trap in the making.',
+  roles:{
+    treasury:{
+      brief:'The Finance Ministry must decide: move fast on the railway and tap Eurobond markets simultaneously, or sequence carefully. Cabinet wants both. Your modelling suggests combined debt service could crowd out health and education within a decade.',
+      options:[
+        {id:'A',lbl:'Approve both NCR and a $750m Eurobond simultaneously',desc:'Maximise infrastructure ambition. Use Eurobond proceeds for roads and energy. Signal investor confidence.',conseq:'The bold package gets Cabinet approval. Investors are excited. The sovereign spread falls to 380bp. But total debt commits to a steep climb — the modelling you buried in Annex C shows debt service hitting 28% of revenue by 2023.',ind:{debt:8,wages:0,rating:2,reserves:0.3},def:'ncr_optimistic',score:1},
+        {id:'B',lbl:'Approve NCR but delay Eurobond — sequence the borrowing',desc:'Accept the railway financing but argue the Eurobond should wait until NCR construction is underway and revenue forecasts can be stress-tested.',conseq:'Cabinet reluctantly agrees to defer. NCR proceeds. The Eurobond delay saves 3 percentage points of GDP in near-term debt accumulation, but opposition politicians attack you for "lack of ambition."',ind:{debt:5,wages:0,rating:1,reserves:0.1},def:'ncr_optimistic',score:2},
+        {id:'C',lbl:'Commission an independent feasibility review before committing',desc:'Pause. Request the African Development Bank\'s infrastructure team to review NCR traffic projections and the Eurobond terms.',conseq:'The review takes eight months. It finds the NCR revenue forecast is 40% optimistic. Cabinet proceeds anyway — but the report is now on the record, and you are quietly credited for trying.',ind:{debt:3,wages:0,rating:0,reserves:0},def:'ncr_honest',score:3}
+      ],
+      reflect:['As Treasury Secretary, what is the difference between fiscal space and fiscal prudence?','Who bears the cost if infrastructure debt projections prove wrong?']
+    },
+    imf_chief:{
+      brief:'Your Article IV consultation flags Tavira\'s borrowing trajectory. You can issue a strong warning, a diplomatic note, or validate the optimism to preserve the relationship.',
+      options:[
+        {id:'A',lbl:'Issue a firm public warning about debt trajectory',desc:'Use the published Staff Report to flag that simultaneous large borrowing poses sustainability risks at a 95% confidence interval.',conseq:'Tavira\'s finance minister calls your resident representative to complain. The warning lands in the financial press. Markets pause. You have created tension but also a paper trail.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Flag concerns privately but validate the programme publicly',desc:'In bilateral meetings, express reservations about NCR projections. In the public Staff Report, note "ambitious but consistent with growth objectives."',conseq:'The government proceeds. Your private concerns are not recorded. When the debt spiral arrives, you will be asked why the IMF signed off.',ind:{debt:0,wages:0,rating:1,reserves:0},def:null,score:1},
+        {id:'C',lbl:'Offer technical assistance on debt management capacity',desc:'Instead of warning, offer to embed an IMF debt management expert in the Treasury for six months to strengthen their modelling.',conseq:'Tavira accepts. The expert finds the Annex C scenario. She is quietly sidelined. But IMF credibility is intact and a relationship of trust is established.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'ncr_honest',score:2}
+      ],
+      reflect:['What is the IMF\'s leverage when a country is not yet in crisis?','How does "constructive engagement" differ from complicity in bad outcomes?']
+    },
+    tea_farmer:{
+      brief:'You attended a county meeting where the NCR was presented as transformational for tea exporters. The headline promise: freight costs cut by 30%. You are sceptical but hopeful.',
+      options:[
+        {id:'A',lbl:'Embrace the railway — join the farmer coalition supporting NCR',desc:'The cooperative is mobilising support. Adding your voice means influence in how the rail freight pricing is set.',conseq:'The farmer coalition gets a seat on the NCR user committee — which turns out to have no real power. Your freight rate is set centrally. But you are now on the record as a supporter.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'ncr_optimistic',score:1},
+        {id:'B',lbl:'Wait and watch — don\'t commit either way',desc:'You are not convinced the promised freight discount will materialise. You keep your head down and focus on the next harvest.',conseq:'No influence, but no exposure. When freight rates are announced two years later, they are set at the same level as road haulage. You are not surprised.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:2},
+        {id:'C',lbl:'Raise questions at the county meeting about who pays if it fails',desc:'You ask publicly: what happens to county budgets if railway revenues fall short? Who covers the debt service?',conseq:'The meeting chair says it is not your concern. But three journalists note your question. It is printed in a regional paper. Two years later, a researcher tracks you down to follow up.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'ncr_honest',score:3}
+      ],
+      reflect:['What can smallholder farmers do to shape the terms of large infrastructure projects?','Who benefits most from export infrastructure — and who bears the risk?']
+    },
+    county_governor:{
+      brief:'Your county sits on the corridor. Land acquisition for the railway will displace some residents. You have been offered an "accelerated compensation" process by central government.',
+      options:[
+        {id:'A',lbl:'Accept the accelerated process — take the central government deal',desc:'Push for quick compensation, help clear the corridor. Position your county as a development partner.',conseq:'Compensation is paid — at rates 40% below market value. Residents are angry. You are implicated in their displacement. The railway construction brings some jobs but they go mostly to imported workers.',ind:{debt:0,wages:2,rating:0,reserves:0},def:null,score:1},
+        {id:'B',lbl:'Negotiate — hold out for fair compensation terms before cooperating',desc:'Delay cooperation until central government agrees to independent property valuation and a local employment quota.',conseq:'After four months of delay, the national government agrees to an independent valuer. Compensation is 20% higher. You are briefly seen as obstructionist — then locally as a protector.',ind:{debt:0,wages:1,rating:0,reserves:0},def:null,score:3},
+        {id:'C',lbl:'Fast-track cooperation — use railway hype to boost your re-election campaign',desc:'Get in front of the cameras. Railway = your legacy. Make the most of the moment.',conseq:'You win re-election. When NCR revenues disappoint and county transfers shrink to cover debt service, your legacy becomes complicated.',ind:{debt:0,wages:2,rating:0,reserves:0},def:'ncr_optimistic',score:1}
+      ],
+      reflect:['What obligations does a sub-national government have to residents displaced by national infrastructure projects?','How does fiscal devolution change the politics of infrastructure?']
+    },
+    ncr_director:{
+      brief:'You have the internal traffic model. The base case shows 4.2 million tonnes per year by Year 5. Your own stress test puts the realistic figure at 2.6 million. The loan is already signed.',
+      options:[
+        {id:'A',lbl:'Present only the base case publicly — that is what was contracted',desc:'The signed document uses the 4.2m tonne figure. Raising the stress test now could jeopardise political support.',conseq:'Construction proceeds smoothly. You receive commendations. The stress test sits in a folder. It will be leaked in Phase 4.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'ncr_contract_terms',score:1},
+        {id:'B',lbl:'Quietly brief the Treasury Secretary on the stress test findings',desc:'Keep it out of public documents but ensure the Ministry of Finance knows the range of outcomes before borrowing more.',conseq:'Treasury has the information. They choose not to act on it. But you are not complicit in the public narrative. When the shortfall arrives, you are clean.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'ncr_honest',score:3},
+        {id:'C',lbl:'Include a sensitivity range in the public project summary',desc:'Publish a range: 2.4–4.8m tonnes depending on road tariff policy. Let the public and parliament see the uncertainty.',conseq:'Parliament\'s Infrastructure Committee holds a hearing. Several MPs demand a lower borrowing ceiling. The Finance Ministry is irritated. You have created accountability — at personal cost.',ind:{debt:0,wages:0,rating:1,reserves:0},def:'ncr_honest',score:3}
+      ],
+      reflect:['What responsibility does a project director have when political incentives distort public information?','Is internal briefing a substitute for transparency?']
+    },
+    civil_advocate:{
+      brief:'You have filed a freedom-of-information request for the full NCR loan agreement. The government has cited "commercial confidentiality" and declined. You must decide your next step.',
+      options:[
+        {id:'A',lbl:'File a court challenge to the confidentiality ruling',desc:'Take it to the High Court. The precedent — if won — could open all infrastructure contracts to scrutiny.',conseq:'The court case takes three years. You lose on the commercial confidentiality exception. But the ruling is narrow, and the judgment creates a disclosure framework for future contracts.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'civil_society_coalition',score:3},
+        {id:'B',lbl:'Publish what you have — partial documents from a leaked source',desc:'An insider has given you a summary memo. Publish it with appropriate caveats.',conseq:'The memo goes viral. The government denies its authenticity. Your source loses their job. The public debate shifts, but the contract remains secret.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'ncr_contract_terms',score:2},
+        {id:'C',lbl:'Build a coalition — don\'t fight alone',desc:'Convene lawyers, economists, and farmers\' unions. Build a formal debt-audit campaign before the next FOI cycle.',conseq:'The coalition takes time to build but creates durable accountability infrastructure. By Phase 3 you are a recognized voice in parliamentary testimony.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'civil_society_coalition',score:3}
+      ],
+      reflect:['What tools does civil society have when governments invoke commercial confidentiality?','Does partial information help or harm public understanding of complex debt?']
+    }
+  }
+},
+
+// PHASE 2
+{
+  name:'The Build',
+  years:'2014 – 2016',
+  world:'Construction on the NCR is in full swing. Chinese workers and equipment flood the corridor. A $750m Eurobond is issued — Tavira\'s first — at 6.9%, 10-year maturity. GDP growth is 6.1%. Tourism revenues hit a record $1.8bn. The fiscal position looks comfortable on the surface. But underneath: the county wage bill is growing at 11% per year, and the IMF\'s next Article IV flags a "narrowing of fiscal space" in polite diplomatic language.',
+  roles:{
+    treasury:{
+      brief:'The Eurobond proceeds are in. Growth is strong. Cabinet is pushing to use the surplus for an election-year wage increase. Your modelling shows this locks in recurrent spending permanently.',
+      options:[
+        {id:'A',lbl:'Allow a 12% civil service wage increase — reward growth, buy stability',desc:'The economy is growing. Workers deserve a share. It also smooths the pre-election period.',conseq:'The increase passes. Recurrent spending as a share of revenue rises 6 percentage points. When growth slows in Phase 4, you cannot cut wages without a crisis. The IMF notes this in the next Article IV.',ind:{debt:2,wages:15,rating:0,reserves:0.2},def:'county_wage_locked',score:1},
+        {id:'B',lbl:'Hold wages flat — bank the surplus against future shocks',desc:'Public savings buffer. Grow the FX reserve to 5 months cover. Resist political pressure.',conseq:'You face a hostile Cabinet meeting. One minister leaks that you "don\'t care about workers." But the reserve buffer you build here saves you in Phase 5.',ind:{debt:0,wages:0,rating:1,reserves:0.5},def:null,score:3},
+        {id:'C',lbl:'Targeted increase — raise wages in health and education only',desc:'Acknowledge the case for investment in frontline workers without across-the-board commitments.',conseq:'Health and education unions are satisfied. Other civil servants strike for three days. The compromise sticks — a smaller recurrent spending increase than Option A, but real.',ind:{debt:1,wages:6,rating:0,reserves:0.2},def:null,score:2}
+      ],
+      reflect:['How do governments balance distributing gains from growth with building fiscal buffers?','Why is recurrent spending particularly difficult to cut in future austerity?']
+    },
+    imf_chief:{
+      brief:'Tavira\'s Eurobond was issued without an IMF programme. Growth is strong. The Article IV shows rising debt but manageable — for now. Do you escalate concerns or wait for a programme request?',
+      options:[
+        {id:'A',lbl:'Publish a formal Debt Sustainability Assessment with a risk upgrade',desc:'Change the assessment from "low risk" to "moderate risk of debt distress." Make it public in the Staff Report.',conseq:'The Taviran government publicly disputes your assessment. The Finance Minister calls it "politically motivated." But the risk flag is now on the record.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Open precautionary programme discussions informally',desc:'Approach Treasury privately: would they consider a precautionary SBA as insurance? No stigma, no conditionality yet.',conseq:'Treasury is interested but politically unable to agree pre-election. The conversation seeds a relationship that becomes critical in Phase 5.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'imf_positive_1',score:2},
+        {id:'C',lbl:'Hold — growth is strong, avoid undermining investor confidence',desc:'The DSA is borderline. A public warning in a boom period may do more harm than good. Wait for a clearer signal.',conseq:'The window to act early closes. When the shock hits in Phase 4, Tavira has no programme in place. Your successor will face the crisis you deferred.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:1}
+      ],
+      reflect:['When is the best moment to intervene in a country\'s borrowing trajectory — and who decides?','How does the political calendar affect the IMF\'s operational choices?']
+    },
+    tea_farmer:{
+      brief:'The NCR is nearly complete. Freight pricing has been announced: $0.08 per tonne-km, versus the promised $0.05. The difference erases your projected cost saving entirely.',
+      options:[
+        {id:'A',lbl:'Switch to road haulage — the railway is not viable for your volumes',desc:'Write off the promised saving. Use the cooperative\'s existing road contracts.',conseq:'You protect your margins. The NCR director\'s traffic model is now further off target — every farmer who makes this choice widens the revenue gap.',ind:{debt:0,wages:-1,rating:0,reserves:0},def:null,score:2},
+        {id:'B',lbl:'Organise the cooperative to negotiate directly with NCR management',desc:'100 farmers representing 800 tonnes per month have more leverage than one.',conseq:'NCR offers a volume discount of 12% if the cooperative commits to a 3-year freight contract. Not the 30% promised. You take it — it is better than nothing.',ind:{debt:0,wages:1,rating:0,reserves:0},def:null,score:3},
+        {id:'C',lbl:'Write to your MP — document the gap between promise and reality',desc:'Create a paper trail. Ask Parliament to investigate whether the freight pricing was deliberate or a modelling error.',conseq:'Your letter is quoted in a parliamentary question. NCR management is asked to respond. No action is taken — but the question is on the record.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'ncr_contract_terms',score:2}
+      ],
+      reflect:['Who sets freight pricing on public infrastructure, and what accountability exists for promised benefits that don\'t materialise?']
+    },
+    county_governor:{
+      brief:'Your county budget is 60% wages. A constitutional amendment is proposed to cap county wage bills at 35% of allocation. You are asked to vote in the Governors\' Council.',
+      options:[
+        {id:'A',lbl:'Support the cap — fiscal discipline protects future service delivery',desc:'A wage bill cap is painful now but prevents a fiscal cliff when transfers shrink.',conseq:'The amendment passes 25-22. County unions protest. Two county finance officers resign in your county alone. But the cap creates headroom for development spending in Phase 6.',ind:{debt:0,wages:-3,rating:1,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Oppose the cap — it violates your constitutional service obligations',desc:'Your county has genuine service delivery needs. Capping wages cuts teachers and nurses.',conseq:'The cap fails. County wage bills keep growing. When national transfers shrink in Phase 5, counties enter a fiscal crisis within a fiscal crisis.',ind:{debt:0,wages:2,rating:0,reserves:0},def:'county_wage_locked',score:1},
+        {id:'C',lbl:'Abstain — let others carry the political cost, but don\'t block it',desc:'You neither endorse nor oppose. Let the majority decide.',conseq:'The cap passes narrowly. You avoid the political cost in your county. Your abstention is noted by Cabinet as pragmatic.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:2}
+      ],
+      reflect:['How does devolution create accountability problems when spending obligations are constitutionally protected?']
+    },
+    ncr_director:{
+      brief:'The railway opens. Year 1 traffic: 1.9 million tonnes — 45% of the base case. You must write the annual report. Do you report the real number or manage the narrative?',
+      options:[
+        {id:'A',lbl:'Report the real number — 1.9m tonnes — with full context',desc:'Transparency now while the fiscal situation is still manageable. Include a realistic Year 3 projection.',conseq:'The Finance Ministry is alarmed. The IMF requests an urgent briefing. You are briefly unpopular. The data becomes the baseline for an honest policy response.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'ncr_honest',score:3},
+        {id:'B',lbl:'Report 1.9m tonnes but blame "ramp-up delays" — promise Year 3 recovery',desc:'Technically accurate but framed optimistically. Buy time.',conseq:'Markets accept the narrative. By Year 3, the ramp-up has not materialised. The credibility gap between your projections and reality has now widened into a reputational problem.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'ncr_optimistic',score:1},
+        {id:'C',lbl:'Report 1.9m tonnes and propose a road tariff increase to shift freight',desc:'The real fix is making road haulage more expensive. Propose a policy lever.',conseq:'The road tariff proposal causes a political storm. Truckers blockade three cities. The proposal is shelved. But you have identified the real policy tool — it will resurface in Phase 4.',ind:{debt:0,wages:-1,rating:0,reserves:0},def:null,score:2}
+      ],
+      reflect:['What happens to infrastructure projects when initial projections prove wrong but institutions are slow to acknowledge it?']
+    },
+    civil_advocate:{
+      brief:'You have obtained a copy of the NCR freight pricing model — the internal one, showing it was always going to be set at $0.08. Someone risked their career to give it to you.',
+      options:[
+        {id:'A',lbl:'Publish immediately — this is public interest journalism',desc:'Release the document with a full analysis. The public deserves to know the freight promise was never viable.',conseq:'Front page. The NCR Director denies its authenticity. Your source is identified and dismissed. The story dominates for a week then fades. But the document is now in the public domain.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'ncr_contract_terms',score:2},
+        {id:'B',lbl:'Approach a parliamentary committee first — let the formal process use it',desc:'Give the document to the Infrastructure Committee chair under parliamentary privilege.',conseq:'The committee opens an inquiry. The process is slow but the findings carry institutional weight. Three years later, the committee\'s report shapes the Phase 6 renegotiation.',ind:{debt:0,wages:0,rating:1,reserves:0},def:'civil_society_coalition',score:3},
+        {id:'C',lbl:'Verify it independently before publishing — three independent economists',desc:'Get three independent economists to validate the model before you stake your credibility on it.',conseq:'Two economists confirm it is authentic and the conclusions hold. You publish with their endorsement. The story is harder to dismiss.',ind:{debt:0,wages:0,rating:1,reserves:0},def:'civil_society_coalition',score:3}
+      ],
+      reflect:['What ethical obligations does a civil society actor have to the sources who take risks to provide information?','Does the format of disclosure — media vs parliament — change the accountability outcome?']
+    }
+  }
+},
+
+// PHASE 3
+{
+  name:'The Stretch',
+  years:'2017 – 2019',
+  world:'Growth has slowed to 4.3% but remains positive. NCR traffic has plateaued at 2.4m tonnes — never reaching the 4.2m base case. The government issues a second Eurobond ($1bn, 7.4%, 12-year). Total public debt reaches 67% of GDP. Debt service consumes 24% of revenue. Tourism is growing strongly — a record 2.1m arrivals. Tavira appears stable but the margin for error is narrowing. An election year approaches.',
+  roles:{
+    treasury:{
+      brief:'Debt service is rising. The second Eurobond proceeds are earmarked for road upgrades. Cabinet wants pre-election spending. Rating agencies are watching.',
+      options:[
+        {id:'A',lbl:'Issue the second Eurobond as planned — use for roads, signal growth story',desc:'Maintain the infrastructure narrative. Markets still have appetite.',conseq:'Issued at 7.4% — 50bp higher than the first. Proceeds fund the road programme. Debt service now consumes 24% of revenue. The rating agencies put you on negative watch.',ind:{debt:9,wages:0,rating:-1,reserves:-0.3},def:'eurobond_rollover',score:1},
+        {id:'B',lbl:'Downsize the Eurobond to $500m and draw down bilateral credit lines instead',desc:'Reduce Eurobond exposure. Use AfDB and World Bank credit lines at concessional rates for the road programme.',conseq:'Slower road programme. But debt service trajectory bends down. Rating agencies note the "prudent approach." The bilateral credit comes with environmental and procurement conditions — which improves project outcomes.',ind:{debt:5,wages:0,rating:1,reserves:-0.1},def:null,score:3},
+        {id:'C',lbl:'Postpone new borrowing — use cash reserves and a primary surplus target',desc:'No new bond. Live within your means for one fiscal year. Signal discipline.',conseq:'The roads programme is delayed by 18 months. Contractors are unhappy. But the FX reserve position strengthens and you enter Phase 4 with more cushion.',ind:{debt:0,wages:0,rating:2,reserves:0.4},def:null,score:3}
+      ],
+      reflect:['How does debt service crowding out other spending change the political economy of adjustment?','What signals do credit rating agencies give — and who do they ultimately serve?']
+    },
+    imf_chief:{
+      brief:'Tavira\'s DSA now shows "high risk of debt distress" in a downside scenario. They have not requested a programme. You are preparing the Article IV. An election is six months away.',
+      options:[
+        {id:'A',lbl:'Publish the high-risk DSA finding without softening it',desc:'Transparency. The market needs this signal. Tavira\'s parliament needs this signal.',conseq:'The Finance Minister calls it "election interference." Tavira\'s opposition uses your finding in campaign material. Bilateral relations are strained — but the finding lands in markets.',ind:{debt:0,wages:0,rating:-1,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Hold the Article IV until after the election',desc:'A six-week delay is technically within norms. Avoid the political complication.',conseq:'The election passes. The new government asks: why was this not published before the election? You have no good answer. Your credibility with civil society is damaged.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:1},
+        {id:'C',lbl:'Agree a post-election programme framework informally now',desc:'Use the pre-election period to agree the parameters of a future programme — so that when the election is over, both sides can move quickly.',conseq:'The new government (same party, narrower majority) agrees within six weeks. The programme is approved in Phase 4 before the crisis deepens.',ind:{debt:0,wages:0,rating:1,reserves:0},def:'imf_positive_1',score:3}
+      ],
+      reflect:['What is the IMF\'s proper role in countries approaching an election — how do you balance timeliness with political neutrality?']
+    },
+    tea_farmer:{
+      brief:'Tea prices have risen 18% on global markets. Your income is up. But input costs (fertiliser, energy) are up 22%. And your oldest son is joining the flood of young people migrating to the city.',
+      options:[
+        {id:'A',lbl:'Expand cultivation — take a bank loan to plant a second plot',desc:'Prices are good. Grow the farm while you can.',conseq:'You expand. Tea prices fall 14% in Phase 4 and your loan becomes burdensome. The bet doesn\'t pay off — though the land itself holds its value.',ind:{debt:0,wages:-2,rating:0,reserves:0},def:null,score:1},
+        {id:'B',lbl:'Join a cooperative value-addition initiative — process before export',desc:'The cooperative is building a small factory to semi-process tea before selling. A share in the factory is $400.',conseq:'The factory is slow to be built — but when it opens in Phase 5, it gives you 30% higher margins and insulation from raw commodity price swings.',ind:{debt:0,wages:1,rating:0,reserves:0},def:null,score:3},
+        {id:'C',lbl:'Diversify — plant a portion of the land in high-value vegetables for local market',desc:'Less exposed to export commodity cycles. Local market prices are rising with urbanisation.',conseq:'Vegetable income is less volatile than tea. You are less exposed when the global shock hits. It is not glamorous — but it is resilient.',ind:{debt:0,wages:2,rating:0,reserves:0},def:null,score:3}
+      ],
+      reflect:['How does commodity price volatility affect smallholder decision-making and debt accumulation at the household level?']
+    },
+    county_governor:{
+      brief:'The national government is proposing to "rationalise" county transfers — a 5% reduction to fund debt service. Your budget cannot absorb this without cutting services.',
+      options:[
+        {id:'A',lbl:'File an intergovernmental dispute — challenge the cut constitutionally',desc:'The constitution guarantees a floor for county transfers. A 5% cut below the formula is unconstitutional.',conseq:'You win the legal challenge. The cut is reversed. Central government is irritated. But you have protected your service delivery capacity — and established precedent.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Accept the cut in exchange for a discretionary capital grant',desc:'Negotiate: accept 3% reduction in operational transfers but gain a $12m infrastructure grant.',conseq:'Short-term pain, one-time capital gain. Teachers are paid late for two months. Roads in your county are resurfaced. Voters notice the roads.',ind:{debt:0,wages:-1,rating:0,reserves:0},def:null,score:2},
+        {id:'C',lbl:'Resist publicly — lead a governors\' coalition against the cut',desc:'Mobilise other governors. Make the transfer cut a national issue.',conseq:'Eleven governors join the coalition. Central government backs down to a 1.5% reduction. Coalition governance is messy but it works.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:3}
+      ],
+      reflect:['How does fiscal federalism create both protections and friction in a sovereign debt crisis?']
+    },
+    ncr_director:{
+      brief:'A Chinese EXIM Bank review team is visiting to assess NCR performance. They know the real numbers. You have three options for how to engage.',
+      options:[
+        {id:'A',lbl:'Full transparency — share all internal data and request a contract review',desc:'If the revenue shortfall is structural, better to negotiate now than default later.',conseq:'EXIM is initially surprised by the candour. After internal discussions in Beijing, they agree to a preliminary conversation about a grace-period extension. No commitment — but the door is open.',ind:{debt:0,wages:0,rating:0,reserves:0.1},def:null,score:3},
+        {id:'B',lbl:'Manage the narrative — share "stabilising" data, project Year 5 confidence',desc:'Show the plateau as a floor, not a ceiling. The Chinese team wants to believe it.',conseq:'They accept your framing. The review ends positively. The structural problem is deferred — until Phase 4 when it cannot be deferred any longer.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'ncr_optimistic',score:1},
+        {id:'C',lbl:'Brief Ministry of Finance before the visit — ensure Treasury is aligned',desc:'Don\'t let the Chinese team know more than your own government. Brief Cabinet first.',conseq:'Treasury is briefed. They are alarmed but grateful. A coordinated government position goes into the review. The message is cautious but unified.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'ncr_honest',score:2}
+      ],
+      reflect:['What are the long-term consequences of managing information with a bilateral creditor?']
+    },
+    civil_advocate:{
+      brief:'A year before the election, you have obtained a draft of the second Eurobond prospectus. It does not disclose the NCR revenue shortfall as a material risk.',
+      options:[
+        {id:'A',lbl:'File a complaint with the international bond regulator about non-disclosure',desc:'Eurobond prospectuses have legal disclosure obligations. A known material risk not disclosed is potentially fraudulent.',conseq:'The regulator opens an inquiry. It takes two years. The bond is already traded. But the legal precedent — if established — changes future disclosure norms.',ind:{debt:0,wages:0,rating:-1,reserves:0},def:'civil_society_coalition',score:3},
+        {id:'B',lbl:'Publish a shadow prospectus — your own risk assessment for investors',desc:'Give investors the information the government didn\'t. A public "what the prospectus doesn\'t tell you."',conseq:'Your shadow prospectus is covered in two financial outlets. Bond investors privately acknowledge they found it useful. The government threatens a defamation suit — which they don\'t pursue.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'civil_society_coalition',score:3},
+        {id:'C',lbl:'Wait — the election may bring a more transparent government',desc:'A change in government could open the contracts. Strategic patience.',conseq:'The election produces the same government with a smaller majority. Nothing changes. Your window to affect the Eurobond prospectus has closed.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:1}
+      ],
+      reflect:['Do international bond markets create accountability mechanisms — and who can access them?']
+    }
+  }
+},{
+  name:'The Shock',
+  years:'2020 – 2021',
+  world:'The pandemic arrives. Tourism collapses — arrivals fall from 2.1m to 340,000. Foreign exchange earnings drop 41% in a single year. The NCR\'s port collateral clause is discovered in a leaked document. Tavira\'s sovereign spread widens to 850bp. The IMF approves a $2.3bn Extended Fund Facility, contingent on a fiscal adjustment programme. Protests erupt over a proposed housing levy, led by urban youth.',
+  roles:{
+    treasury:{
+      brief:'The IMF programme requires a primary surplus of 0.5% of GDP within two years. You must choose where to cut. Wages, counties, or capital?',
+      options:[
+        {id:'A',lbl:'Cut capital spending — protect wages and county transfers',desc:'Defer infrastructure projects. Protect frontline workers and constitutional transfers.',conseq:'Capital spending falls 60%. The roads programme halts. Growth takes a deeper hit than the IMF model projected. But wages and counties are protected — and you avoid a political crisis.',ind:{debt:2,wages:0,rating:0,reserves:-0.4},def:null,score:2},
+        {id:'B',lbl:'Negotiate a wage freeze with civil service unions — shared sacrifice',desc:'No cuts, but no increases for two years. Seek union agreement through consultation.',conseq:'Unions agree to a 14-month freeze after three weeks of talks. The primary surplus target is met. Civil service morale is low but a strike is averted.',ind:{debt:0,wages:-3,rating:1,reserves:-0.2},def:'imf_positive_1',score:3},
+        {id:'C',lbl:'Tax the digital economy — new levies on mobile money and online services',desc:'Expand the revenue base rather than cutting spending. Youth-led digital economy is undertaxed.',conseq:'Revenue from the mobile levy is 40% below forecast in Year 1. Markets are unimpressed by optimistic revenue projections. The IMF flags implementation risk.',ind:{debt:0,wages:0,rating:0,reserves:-0.3},def:null,score:2}
+      ],
+      reflect:['How does the IMF\'s conditionality interact with democratic choices about where to cut?','Who bears the cost of fiscal adjustment — and does that reflect who caused the problem?']
+    },
+    imf_chief:{
+      brief:'The programme is approved. The first review is six months away. Early data shows a housing levy has triggered protests. A review miss is possible. How flexible are you?',
+      options:[
+        {id:'A',lbl:'Hold the line — a missed target means withheld disbursement',desc:'Conditionality means something. If you bend for Tavira, every programme country watches.',conseq:'Disbursement is withheld for two months. Tavira\'s spread widens another 120bp. The government scrambles to pass a supplementary budget. The programme resumes.',ind:{debt:0,wages:0,rating:-1,reserves:-0.3},def:'imf_delayed_2',score:2},
+        {id:'B',lbl:'Grant a waiver — the protest is a legitimate social signal',desc:'The housing levy was regressive. An IMF that ignores social unrest loses legitimacy.',conseq:'You grant a waiver and recommend the housing levy be redesigned. The second review passes. Your flexibility is praised by NGOs and criticised by bond markets.',ind:{debt:0,wages:0,rating:0,reserves:-0.1},def:'imf_positive_1',score:3},
+        {id:'C',lbl:'Offer a technical assistance mission on tax design — replace the levy',desc:'Send a team to help design a more progressive revenue measure. Keep the programme alive through support, not punishment.',conseq:'The mission designs a tiered property tax that raises 70% of the levy\'s revenue with less regressive impact. Programme stays on track.',ind:{debt:0,wages:0,rating:1,reserves:-0.1},def:'imf_positive_1',score:3}
+      ],
+      reflect:['Does IMF conditionality account adequately for distributional consequences?']
+    },
+    tea_farmer:{
+      brief:'Restaurant closures have cut domestic tea demand 30%. Export volumes fell as global supply chains fractured. Your cooperative is under strain. Government announces a farming support fund — but the application process is bureaucratic.',
+      options:[
+        {id:'A',lbl:'Apply for the government support fund — even if bureaucratic',desc:'Any support is worth the paperwork.',conseq:'You receive 60% of what you applied for, six months late. Better than nothing. You survive without taking on debt.',ind:{debt:0,wages:1,rating:0,reserves:0},def:null,score:2},
+        {id:'B',lbl:'Pivot to supplying domestic supermarkets — cut export exposure',desc:'Urban supermarkets are still buying. Switch focus while global markets are depressed.',conseq:'Lower margins than export premium tea — but stable. You weather Phase 4 without income shock.',ind:{debt:0,wages:2,rating:0,reserves:0},def:null,score:3},
+        {id:'C',lbl:'Hold your export contracts — the global market will recover',desc:'Don\'t restructure the farm for a temporary shock.',conseq:'Correct in the long run but painful in Phase 4 and 5. Income falls 38%. You drain savings.',ind:{debt:0,wages:-3,rating:0,reserves:0},def:null,score:1}
+      ],
+      reflect:['How do global shocks transmit differently to smallholder farmers vs. large agribusinesses?']
+    },
+    county_governor:{
+      brief:'National transfers are cut 8% as part of the IMF adjustment. Your county must decide: cut services or cut staff?',
+      options:[
+        {id:'A',lbl:'Cut 200 county staff — reduce the wage bill directly',desc:'Painful but sustainable. Service delivery drops temporarily.',conseq:'150 teachers and 50 health workers lose jobs. Schools manage with larger classes. Community anger is significant. Your poll numbers fall 18 points.',ind:{debt:0,wages:-5,rating:0,reserves:0},def:null,score:2},
+        {id:'B',lbl:'Freeze new hirings and non-essential capital — protect existing staff',desc:'No layoffs. Stop all non-essential spending. Manage cash.',conseq:'Roads deteriorate. No new equipment. Existing staff are retained and morale is preserved. Slower deterioration than Option A but the problem is deferred.',ind:{debt:0,wages:-1,rating:0,reserves:0},def:'county_wage_locked',score:2},
+        {id:'C',lbl:'Generate own-source revenue — introduce county business permit increases',desc:'County has constitutional authority to set business licence fees.',conseq:'Revenue increases 12%. Businesses complain. Informal sector evades. But you reduce your dependence on national transfers.',ind:{debt:0,wages:1,rating:0,reserves:0},def:null,score:3}
+      ],
+      reflect:['Does fiscal devolution protect counties from national crises — or does it amplify them?']
+    },
+    ncr_director:{
+      brief:'The leaked port collateral clause has gone public. You are called before a parliamentary select committee. What is your account?',
+      options:[
+        {id:'A',lbl:'Give full account — including what you knew and when',desc:'Tell the truth. The stress test, the freight pricing model, the timeline.',conseq:'You are praised by the committee chair and condemned by the NCR board. You are placed on administrative leave pending a "review." Your testimony becomes the definitive factual record.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'ncr_honest',score:3},
+        {id:'B',lbl:'Defend the project — attribute shortfalls to COVID and external shocks',desc:'The pandemic is real. It caused real damage. Use it.',conseq:'Technically partially true. The committee does not fully buy it. A second hearing is scheduled.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:1},
+        {id:'C',lbl:'Decline to answer questions about the contract — cite legal confidentiality',desc:'The contract jurisdiction clause covers commercial terms. Legal advice says you can decline.',conseq:'The committee finds you in contempt. The case goes to the High Court. You are personally fined. The contract remains partially secret.',ind:{debt:0,wages:0,rating:-1,reserves:0},def:'ncr_contract_terms',score:1}
+      ],
+      reflect:['When does personal loyalty to an institution conflict with public accountability?']
+    },
+    civil_advocate:{
+      brief:'The protest movement is growing. Protesters are calling for debt cancellation and asking for your expertise. A leaked government document shows secret NCR clauses. You have a platform.',
+      options:[
+        {id:'A',lbl:'Lead the debt audit demand — join the protest movement formally',desc:'Full engagement. Your credibility lends the movement substance.',conseq:'The movement adopts a formal debt audit charter — partly written by your team. Government agrees to an independent audit commission. It takes two years to report — but it happens.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'civil_society_coalition',score:3},
+        {id:'B',lbl:'Provide expertise from the sidelines — brief media and parliamentarians',desc:'Don\'t risk your NGO\'s tax status or neutrality by formally joining a protest.',conseq:'You provide critical information without institutional exposure. The movement is less coherent without sustained advocacy leadership — but your organisation survives to Phase 6.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'civil_society_coalition',score:2},
+        {id:'C',lbl:'Focus on the NCR contract — file for full disclosure using the leaked document',desc:'Use what you now have. Get the full contract into the public domain.',conseq:'The High Court orders partial disclosure. Three of the most contested clauses are published. It is not everything — but it changes the renegotiation dynamics in Phase 6.',ind:{debt:0,wages:0,rating:1,reserves:0},def:'civil_society_coalition',score:3}
+      ],
+      reflect:['What are the risks and benefits of civil society formally aligning with a political protest movement?']
+    }
+  }
+},
+
+// PHASE 5
+{
+  name:'The Spiral',
+  years:'2022 – 2023',
+  world:'Tourism is recovering but slowly — 1.3m arrivals, still 40% below peak. Debt service consumes 31% of government revenue. The Eurobond issued in Phase 1 is approaching maturity — rollover will cost 9.2% interest, double the original. Tavira\'s credit rating has been downgraded to B-. The IMF programme\'s second review has been delayed. Youth unemployment has reached 34%. A second wave of protests erupts.',
+  roles:{
+    treasury:{
+      brief:'The Phase 1 Eurobond matures in 14 months. Rolling it over at market rates will add $65m/year in interest. You have three paths: refinance, seek debt relief, or pre-pay with IMF balance-of-payments support.',
+      options:[
+        {id:'A',lbl:'Roll over the Eurobond at market rates — maintain market access',desc:'Pay the premium. Preserve relationships with bondholders. Signal that Tavira is not defaulting.',conseq:'$65m extra per year. Debt service now consumes 37% of revenue. You are in a spiral. The IMF programme cannot survive this trajectory.',ind:{debt:6,wages:-2,rating:-2,reserves:-0.8},def:null,score:1},
+        {id:'B',lbl:'Request a G20 Common Framework restructuring process',desc:'Apply for the multilateral framework. This triggers a credit event technically — but restructures all bilateral and commercial debt on comparable terms.',conseq:'Rating agencies call it a selective default. Spreads blow out. But the restructuring eventually reduces debt service by 40% and the IMF programme stabilises.',ind:{debt:-8,wages:-1,rating:-3,reserves:-0.3},def:null,score:3},
+        {id:'C',lbl:'Seek a bilateral swap line from China\'s central bank — PBoC model',desc:'A bilateral RMB swap provides liquidity relief without IMF conditionality or market stigma in the short term.',conseq:'Beijing agrees. $900m equivalent in RMB. Hard currency relief is partial since RMB is not freely convertible — but buys 18 months of breathing room while restructuring is arranged.',ind:{debt:2,wages:0,rating:0,reserves:1.2},def:null,score:2}
+      ],
+      reflect:['What are the trade-offs between maintaining market access and seeking debt relief?','Who is protected and who is exposed in a Eurobond rollover versus a restructuring?']
+    },
+    imf_chief:{
+      brief:'The second review is stalled. Tavira missed its primary surplus target by 0.8 percentage points. A third wave of protests is building. You must decide whether to complete the review or suspend the programme.',
+      options:[
+        {id:'A',lbl:'Complete the review with modified targets — adjust for protest response',desc:'Recognise that the protest reflects a social limit on adjustment speed. Modify targets pragmatically.',conseq:'Programme continues. The modification is criticised by the US Treasury as setting a bad precedent. Tavira stabilises. A case study is written about "adaptive conditionality."',ind:{debt:0,wages:0,rating:1,reserves:0.2},def:'imf_positive_1',score:3},
+        {id:'B',lbl:'Suspend the programme — miss is a miss',desc:'Rules-based approach. Suspension creates pressure for compliance.',conseq:'Programme suspended. Spread blows out 230bp. Tavira\'s private creditors panic. The government requests emergency reinstatement within eight weeks. The cost of suspension was high.',ind:{debt:0,wages:0,rating:-2,reserves:-0.5},def:'imf_delayed_2',score:1},
+        {id:'C',lbl:'Agree a staff-level agreement in principle — signal intent while buying time',desc:'Not a formal review completion, but a public signal that the IMF sees the programme as on track.',conseq:'Markets stabilise somewhat. The formal review completes six weeks later. The window of uncertainty was managed without a suspension. Not textbook — but effective.',ind:{debt:0,wages:0,rating:0,reserves:0.1},def:null,score:2}
+      ],
+      reflect:['How should the IMF balance programme integrity with economic and social fragility?']
+    },
+    tea_farmer:{
+      brief:'Your cooperative\'s factory is now operational. Tea margins are better than raw commodity sales. But the county is cutting extension services — the agronomist who advised your group has been made redundant.',
+      options:[
+        {id:'A',lbl:'Pool resources — the cooperative hires a shared agronomist privately',desc:'Ten farms split the cost of a private agronomist: $200 per farm per year.',conseq:'Quality improves. You replace a public good with a private one — at a price. But the cooperative is stronger for the experience of self-organising.',ind:{debt:0,wages:1,rating:0,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Lobby the county governor to restore the extension service',desc:'This is a public good. Fight for it.',conseq:'The governor reinstates two agronomists after sustained pressure from the cooperative. Three months later, they are retrenched again in the next round of cuts.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:2},
+        {id:'C',lbl:'Use YouTube and mobile agriculture platforms — go digital',desc:'There are free agronomic resources available. The cooperative pivots to peer learning.',conseq:'Uneven results — older members struggle. Younger family members become key knowledge carriers. A generational shift in farm management begins.',ind:{debt:0,wages:1,rating:0,reserves:0},def:null,score:2}
+      ],
+      reflect:['How do cuts in public services affect rural communities differently from urban ones during fiscal adjustment?']
+    },
+    county_governor:{
+      brief:'National transfers have been cut 14% cumulatively since Phase 4. You are now running a deficit at the county level. The constitution requires balanced county budgets.',
+      options:[
+        {id:'A',lbl:'Declare a county fiscal emergency — trigger constitutional mechanisms',desc:'The constitution allows temporary emergency measures. Use them formally and transparently.',conseq:'Emergency declaration triggers a national government bailout mechanism — a once-off equalisation grant. Your county is stabilised. Other governors follow your lead.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Run the deficit informally — delay supplier payments',desc:'Keep the books looking balanced by not processing invoices until next year.',conseq:'Suppliers are paid late. Clinics run short of supplies. A local contractor sues the county. The hidden deficit becomes a scandal in Phase 6.',ind:{debt:0,wages:0,rating:-1,reserves:0},def:null,score:1},
+        {id:'C',lbl:'Negotiate a revenue-sharing deal with a mobile network operator',desc:'License a county cell tower corridor. Use the proceeds as a revenue supplement.',conseq:'$3.4m in new revenue. Covers 30% of the shortfall. Sets a model for county revenue diversification.',ind:{debt:0,wages:1,rating:0,reserves:0},def:null,score:3}
+      ],
+      reflect:['What constitutional mechanisms exist for sub-national fiscal crises — and are they sufficient?']
+    },
+    ncr_director:{
+      brief:'You are now in the role of lead negotiator with EXIM Bank. Traffic has stabilised at 2.6m tonnes. The debt service cliff is in 18 months. What is your opening position?',
+      options:[
+        {id:'A',lbl:'Request a 5-year moratorium on principal repayments — interest only',desc:'Buy time for traffic to grow. Keep servicing interest to avoid contract default.',conseq:'EXIM agrees after four months of negotiation. $220m in near-term relief. The port collateral clause is modified — a condition you won in exchange for transparency about traffic data.',ind:{debt:-4,wages:0,rating:1,reserves:0.4},def:null,score:3},
+        {id:'B',lbl:'Propose an equity conversion — EXIM takes a stake in NCR operations',desc:'Reduce the debt by giving EXIM a revenue share instead.',conseq:'EXIM is interested but Beijing\'s approval process takes 11 months. Nothing is resolved before Phase 6.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:2},
+        {id:'C',lbl:'Present the full traffic data and request a joint review of the contract terms',desc:'Put everything on the table. Joint review with independent traffic modellers.',conseq:'EXIM agrees to the joint review. The independent model confirms the structural shortfall. Renegotiation begins on an honest baseline — the most credible path to a durable deal.',ind:{debt:0,wages:0,rating:1,reserves:0.2},def:'ncr_honest',score:3}
+      ],
+      reflect:['What leverage does a borrower have in bilateral debt renegotiation when the collateral is critical national infrastructure?']
+    },
+    civil_advocate:{
+      brief:'The protest movement has produced a formal Debt Audit Commission — partly due to your Phase 4 work. You have been offered a seat on the commission. But the commission\'s terms of reference have been weakened by the government.',
+      options:[
+        {id:'A',lbl:'Join with a public statement of your reservations about the TOR',desc:'Participate but document your concerns from day one. Push from inside.',conseq:'Your presence gives the commission credibility. You succeed in expanding two clauses. The report in Phase 6 is stronger because you are there.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'civil_society_coalition',score:3},
+        {id:'B',lbl:'Decline — a weakened commission lends legitimacy to insufficient transparency',desc:'A fig-leaf commission is worse than no commission. Refuse and say why publicly.',conseq:'Your refusal generates significant media attention and government embarrassment. Terms of reference are partially strengthened. You are then invited back.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'civil_society_coalition',score:3},
+        {id:'C',lbl:'Accept quietly and work within the constraints',desc:'Any inside access is better than none.',conseq:'You have access but limited ability to change outcomes. The commission\'s report is mild. Your involvement is used by the government to claim civil society endorsement.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:1}
+      ],
+      reflect:['When does participation in a flawed process confer legitimacy rather than improve outcomes?']
+    }
+  }
+},
+
+// PHASE 6
+{
+  name:'The Renegotiation',
+  years:'2024',
+  world:'Tavira\'s debt is restructured under the G20 Common Framework after 18 months of negotiations. Eurobond holders take a 25% haircut and a 5-year extension. EXIM agrees to rescheduled NCR repayments. The Debt Audit Commission publishes its report — partial disclosure of NCR contract terms. Tourism recovers to 1.7m arrivals. Growth is 3.1%. Austerity fatigue is severe. A new generation of political leaders has emerged from the protest movement. The IMF programme is on track.',
+  roles:{
+    treasury:{
+      brief:'Restructuring is complete. Debt service drops from 31% to 19% of revenue. You now have fiscal space — but Cabinet wants to use it all immediately. You want to build a reserve buffer.',
+      options:[
+        {id:'A',lbl:'Rebuild FX reserves and maintain primary surplus for two years',desc:'Bank the restructuring dividend. Show lenders you have changed the fiscal culture.',conseq:'FX reserves recover to 3.8 months cover. Rating agencies upgrade from B- to B+. The primary surplus is maintained. Cabinet is frustrated but the foundation for recovery is solid.',ind:{debt:-3,wages:1,rating:2,reserves:1.2},def:null,score:3},
+        {id:'B',lbl:'Use the fiscal space for a targeted youth employment programme',desc:'34% youth unemployment is a political and economic emergency. A public works programme addresses both.',conseq:'60,000 young people are employed in a two-year infrastructure maintenance programme. Growth ticks up 0.4 percentage points. FX reserve recovery is slower.',ind:{debt:2,wages:3,rating:1,reserves:0.3},def:null,score:2},
+        {id:'C',lbl:'Restore the capital spending programme — resume the road network',desc:'Infrastructure investment generates future growth. Do not lose momentum.',conseq:'Road programme resumes. Contractors return. Growth impulse is measurable. But FX reserves stay thin — Tavira remains vulnerable to the next external shock.',ind:{debt:3,wages:1,rating:0,reserves:0},def:null,score:2}
+      ],
+      reflect:['After a debt restructuring, what obligations does a government have to future generations vs present citizens?','How do you rebuild market credibility once you have restructured?']
+    },
+    imf_chief:{
+      brief:'The G20 process was slower than your original programme assumed. Tavira\'s reform implementation has been mixed. You are preparing the end-of-programme review. What is your assessment?',
+      options:[
+        {id:'A',lbl:'Strong positive assessment — highlight Tavira as a restructuring success story',desc:'Emphasise what worked: transparency in the audit commission, successful G20 process, programme resilience.',conseq:'Positive assessment attracts two new bilateral donors. Tavira\'s access to concessional credit improves. The IMF is credited with supporting a successful resolution.',ind:{debt:0,wages:0,rating:2,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Balanced assessment — note what worked and what structural reforms remain unfinished',desc:'Revenue mobilisation is still below target. County fiscal governance is unresolved. Say so.',conseq:'Honest assessment. Tavira government objects to the unfinished reform section. The candour is respected by bond markets and development partners.',ind:{debt:0,wages:0,rating:1,reserves:0},def:null,score:3},
+        {id:'C',lbl:'Conditional positive — tie further support to completing the revenue reforms',desc:'Programme is successful but use the exit moment to lock in outstanding reforms.',conseq:'Government agrees to a post-programme monitoring arrangement. Revenue reforms are partially implemented. The IMF relationship continues beyond the formal programme.',ind:{debt:0,wages:0,rating:1,reserves:0},def:null,score:2}
+      ],
+      reflect:['How should the IMF measure programme success — by macroeconomic targets or by structural transformation?']
+    },
+    tea_farmer:{
+      brief:'The cooperative factory has been operating for two years. Export revenues are up. But a new bilateral trade agreement is being negotiated that would allow duty-free processed tea imports from India — threatening your cooperative\'s market.',
+      options:[
+        {id:'A',lbl:'Organise with the tea sector lobby to oppose the import clause',desc:'Industry voice carries weight in trade negotiations.',conseq:'The clause is modified to include a 5-year adjustment period. Your cooperative has time to improve competitiveness before the full terms bite.',ind:{debt:0,wages:1,rating:0,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Upgrade the cooperative — invest in premium branding and direct export',desc:'Compete on quality rather than price. Premium tea is not commoditised.',conseq:'Two years to build the brand. Export margins improve 22% at the premium end. The cooperative is more resilient.',ind:{debt:0,wages:2,rating:0,reserves:0},def:null,score:3},
+        {id:'C',lbl:'Accept the trade terms — lower input costs from cheaper Indian processed tea',desc:'Your own processing uses imported equipment parts. The trade deal cuts both ways.',conseq:'Mixed. Your processing costs fall slightly. But smaller cooperatives without your scale cannot compete. The sector consolidates around larger players.',ind:{debt:0,wages:-1,rating:0,reserves:0},def:null,score:2}
+      ],
+      reflect:['How does agricultural trade policy interact with debt and fiscal adjustment at the farm level?']
+    },
+    county_governor:{
+      brief:'The Debt Audit Commission has recommended a new county fiscal governance framework. It includes a mandatory debt disclosure requirement for counties. Your county has undisclosed supplier arrears.',
+      options:[
+        {id:'A',lbl:'Disclose proactively — publish the arrears before the framework is mandated',desc:'Get ahead of it. Disclosure on your terms is better than forced disclosure.',conseq:'You are commended by the Commission for good faith. Arrears restructuring is supported by a national equalisation fund. Your county enters the new framework cleanly.',ind:{debt:-1,wages:0,rating:1,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Challenge the framework — counties have constitutional fiscal autonomy',desc:'The framework may be constitutional overreach. Fight it in the intergovernmental courts.',conseq:'Legal challenge delays the framework by eight months. You eventually lose on constitutional grounds. Disclosure becomes mandatory — but later, and less favourably structured.',ind:{debt:0,wages:0,rating:-1,reserves:0},def:null,score:1},
+        {id:'C',lbl:'Comply with the framework and use it to leverage a debt relief arrangement',desc:'Use mandated disclosure as an opportunity to negotiate supplier arrears relief from the national equalisation fund.',conseq:'Suppliers receive partial payment. County\'s contingent liabilities are cleared. The transparency dividend materialises as improved credit terms on future county borrowing.',ind:{debt:-2,wages:0,rating:1,reserves:0},def:null,score:3}
+      ],
+      reflect:['How does fiscal transparency at the sub-national level affect sovereign debt management?']
+    },
+    ncr_director:{
+      brief:'The NCR renegotiation is complete. EXIM has agreed rescheduled payments. You are asked to present the "lessons learned" to a regional infrastructure forum. This is your moment to shape the record.',
+      options:[
+        {id:'A',lbl:'Give a full honest account — including the early traffic data concealment',desc:'Own the failure in the data. Be the case study in what not to do — and why you did it.',conseq:'You are widely cited. Your account becomes a reference document at the African Development Bank. You are offered an advisory role on infrastructure transparency. Your reputation is rehabilitated.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Frame the story as a success — adaptive management through adversity',desc:'Focus on how the project survived. Position the renegotiation as resilience.',conseq:'The narrative is challenged by economists who have read the Debt Audit Commission report. Your version is seen as revisionist. The lesson is less useful.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:1},
+        {id:'C',lbl:'Focus on the systemic issues — procurement rules, feasibility standards',desc:'Don\'t personalise. Talk about the institutional failures that produced this outcome.',conseq:'Your systemic analysis informs a new multilateral standard for infrastructure feasibility disclosure. Less personal risk — but genuine contribution to preventing the next case.',ind:{debt:0,wages:0,rating:1,reserves:0},def:null,score:2}
+      ],
+      reflect:['What is the value of institutional memory in preventing future infrastructure debt traps?']
+    },
+    civil_advocate:{
+      brief:'The Debt Audit Commission\'s report is published. It is partial — some NCR clauses remain redacted. You are invited to respond publicly. Two years\' work culminates in this moment.',
+      options:[
+        {id:'A',lbl:'Welcome the partial disclosure as progress — call for full publication next',desc:'Strategic acknowledgment of what was achieved. Clear demand for what remains.',conseq:'Your measured response is widely quoted. Government sees it as a signal of good faith. A follow-on commission is established for the remaining redactions.',ind:{debt:0,wages:0,rating:1,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Reject the report as insufficient — publish your own complete analysis',desc:'The partial nature of the report is itself a problem. Say so loudly.',conseq:'Your parallel report is published. It fills many of the gaps — through your own research. The international development community cites both documents.',ind:{debt:0,wages:0,rating:0,reserves:0},def:'civil_society_coalition',score:3},
+        {id:'C',lbl:'Use the report as evidence in a new legal challenge on the remaining redactions',desc:'The published portions demonstrate the principle — use them to unlock the rest.',conseq:'High Court agrees to hear the new application. Judgment in Phase 7 orders full disclosure. The long game pays off.',ind:{debt:0,wages:0,rating:1,reserves:0},def:'civil_society_coalition',score:3}
+      ],
+      reflect:['What counts as success in accountability work — and how do you communicate partial victories?']
+    }
+  }
+},
+
+// PHASE 7
+{
+  name:'The Reckoning',
+  years:'2025',
+  world:'Tavira is three years post-restructuring. Tourism has recovered to 1.9m arrivals. GDP growth is 4.7%. Debt is 54% of GDP — close to where it started, but with very different composition: more concessional, less commercial. The NCR carries 3.1m tonnes — still below the original forecast but approaching sustainability. Youth unemployment has fallen to 26%. A new government elected in late 2024 has promised an infrastructure audit and fiscal reform. The question is not just: did Tavira survive? But: what did it learn?',
+  roles:{
+    treasury:{
+      brief:'The new government has asked you to stay on. They want a fiscal framework that prevents the next cycle. Three structural reforms are on the table. You can implement one immediately.',
+      options:[
+        {id:'A',lbl:'Establish an independent fiscal council with constitutional status',desc:'An arms-length body that publishes debt sustainability assessments before every Eurobond.',conseq:'The fiscal council is established. Its first report challenges two Cabinet spending proposals. It is politically uncomfortable — and exactly what it was designed to do. Future borrowing decisions are better anchored.',ind:{debt:-2,wages:0,rating:2,reserves:0.3},def:null,score:3},
+        {id:'B',lbl:'Introduce mandatory infrastructure feasibility disclosure before project approval',desc:'Every project above $100m must publish a public sensitivity analysis before financing is approved.',conseq:'Three projects are delayed by the new requirement. Two are redesigned after public consultation reveals structural problems. The NCR story becomes a positive precedent.',ind:{debt:-1,wages:0,rating:1,reserves:0.1},def:null,score:3},
+        {id:'C',lbl:'Reform the revenue base — broaden the tax net to include the informal economy',desc:'Narrow tax base is the root of Tavira\'s fiscal vulnerability. Expand it.',conseq:'Revenue reforms take three years to yield full results. In the short term, political resistance is fierce. In Phase 7 terms, you have set in motion a structural change whose benefit is in the future.',ind:{debt:-1,wages:0,rating:1,reserves:0.1},def:null,score:3}
+      ],
+      reflect:['Which institutional reforms are most likely to prevent the next sovereign debt crisis — fiscal rules, transparency requirements, or revenue reforms?','What did Tavira\'s crisis teach about the limits of infrastructure as a development strategy?']
+    },
+    imf_chief:{
+      brief:'You are presenting the Tavira case at a G20 review of the Common Framework. What is your honest assessment of how the international system performed?',
+      options:[
+        {id:'A',lbl:'The Common Framework worked but was too slow — propose a faster track',desc:'18 months to complete restructuring is too long when countries are in crisis.',conseq:'Your proposal is adopted in modified form. A fast-track process is designed for countries meeting a debt distress threshold. Tavira becomes the reference case.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:3},
+        {id:'B',lbl:'The Framework failed on comparability — Chinese bilateral debt was treated differently',desc:'EXIM rescheduled but did not haircut. Eurobond holders took 25%. That asymmetry undermines credibility.',conseq:'You name the problem publicly at the G20. China\'s delegation is displeased. Your assessment shifts the debate toward a more binding Common Framework — slowly.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:3},
+        {id:'C',lbl:'Emphasise the IMF\'s adaptive approach as a model for future programmes',desc:'The programme succeeded because it was flexible. Share that as the learning.',conseq:'Your presentation influences thinking on adaptive conditionality. A working group is established. The institutional learning from Tavira enters the IMF\'s operational guidance.',ind:{debt:0,wages:0,rating:0,reserves:0},def:null,score:2}
+      ],
+      reflect:['Has the international debt architecture adequately adapted to the role of bilateral creditors like China?','What would a faster, fairer debt resolution system require from creditors and debtors?']
+    },
+    tea_farmer:{
+      brief:'Your cooperative is ten years old. Your youngest daughter has returned from university to manage the premium export business. You are considering whether to take on a bank loan to expand.',
+      options:[
+        {id:'A',lbl:'Expand — take the loan and grow the cooperative',desc:'Demand is strong. The brand is established. Your daughter has the skills.',conseq:'The expansion works. The cooperative employs 12 full-time staff. You have built something durable. The bank loan is serviced comfortably. Fifteen years of difficult choices paid off.',ind:{debt:0,wages:3,rating:0,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Consolidate — no new debt, grow from retained profits',desc:'You have seen what debt does. Keep control.',conseq:'Slower growth. But you own it entirely. In five years, the cooperative is ready for a larger expansion from a position of zero debt. Slower — but sustainable.',ind:{debt:0,wages:2,rating:0,reserves:0},def:null,score:3},
+        {id:'C',lbl:'Sell a minority stake to an impact investor — bring in capital and skills',desc:'An impact fund has approached you. 20% stake, patient capital, business mentoring.',conseq:'The partnership accelerates the cooperative\'s growth. Governance becomes more formal. Your daughter chairs a board of seven. Something personal has become institutional — for better and worse.',ind:{debt:0,wages:2,rating:0,reserves:0},def:null,score:2}
+      ],
+      reflect:['What does financial resilience look like at the household level — and how does it relate to national resilience?','How do your choices over 15 years compare with the choices Tavira\'s government made?']
+    },
+    county_governor:{
+      brief:'The new national fiscal governance framework is in place. Your county is compliant. You have been offered a position in the national Treasury as Director of Intergovernmental Finance. Do you take it?',
+      options:[
+        {id:'A',lbl:'Accept — take your county experience to the national level',desc:'Fiscal devolution policy is made in Nairobi. You can shape it from inside.',conseq:'You become the most influential voice on county fiscal governance in a generation. The framework you helped design reduces the county wage bill vulnerability across all 47 counties.',ind:{debt:0,wages:0,rating:1,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Decline — your accountability is to your county voters',desc:'You were elected to serve here. Complete your term.',conseq:'You complete your second term. Your county is a model for revenue diversification and transparent supplier payment. You have proved that good governance at the county level is possible.',ind:{debt:0,wages:1,rating:0,reserves:0},def:null,score:3},
+        {id:'C',lbl:'Negotiate — accept on condition of strengthened county transfer protections',desc:'Use your leverage to lock in better transfer floor protections before joining.',conseq:'The negotiation succeeds. The constitutional transfer floor is raised by 2 percentage points. Your price was worth it.',ind:{debt:0,wages:1,rating:1,reserves:0},def:null,score:3}
+      ],
+      reflect:['How does the relationship between national and sub-national government change after a fiscal crisis?']
+    },
+    ncr_director:{
+      brief:'NCR is carrying 3.1m tonnes — approaching viability. The Chinese contractor has proposed a Phase 2 extension to the western port. The government is interested. You have been asked to lead the feasibility.',
+      options:[
+        {id:'A',lbl:'Lead an open, public feasibility process — publish the full model',desc:'The lesson of Phase 1 was transparency. Apply it from day one.',conseq:'The public process takes longer. Four independent economists review the model. Traffic projections are stress-tested by the Debt Audit Commission. The final report is the most rigorous infrastructure assessment Tavira has ever produced.',ind:{debt:0,wages:0,rating:1,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Decline — you are too compromised by the Phase 1 history',desc:'Recuse yourself. Recommend a clean team for Phase 2.',conseq:'You recommend three candidates with no previous NCR involvement. The process is credible precisely because you stepped back.',ind:{debt:0,wages:0,rating:1,reserves:0},def:null,score:3},
+        {id:'C',lbl:'Accept but build in the Phase 1 stress test as a mandatory baseline',desc:'Use your inside knowledge to insist that the pessimistic scenario is the planning scenario.',conseq:'The feasibility is approved with a stress-test baseline — a first in Tavira\'s infrastructure history. The extension is smaller than the contractor proposed, but financially sound.',ind:{debt:0,wages:0,rating:1,reserves:0},def:null,score:3}
+      ],
+      reflect:['Can institutions genuinely learn from past mistakes — or do the same incentives produce the same outcomes?']
+    },
+    civil_advocate:{
+      brief:'The court has ordered full disclosure of the NCR contract. You have it. The question now is not what to reveal — but what to do with a complete picture. Ten years of advocacy culminates here.',
+      options:[
+        {id:'A',lbl:'Publish with a full analytical report — make the contract comprehensible to citizens',desc:'Legalese is not accountability. Translate it. Annotate it. Make it accessible.',conseq:'Your annotated contract is downloaded 180,000 times in the first week. It is used in university curricula in six countries. A new generation of debt accountability advocates cite it as their starting point.',ind:{debt:0,wages:0,rating:1,reserves:0},def:null,score:3},
+        {id:'B',lbl:'Share it first with affected communities — then publish',desc:'The NCR corridor communities have the most at stake. They should see it before journalists do.',conseq:'Community meetings across the corridor produce a response document. Their priorities — employment clauses, environmental obligations — are often missed by financial journalists. Your process becomes a model for participatory accountability.',ind:{debt:0,wages:0,rating:1,reserves:0},def:null,score:3},
+        {id:'C',lbl:'Use it to propose a model infrastructure contract template',desc:'The lesson of disclosure is what a good contract looks like. Build the positive case.',conseq:'The model contract is adopted by two African Union member states in their next infrastructure negotiations. The NCR disaster becomes the foundation for better future practice.',ind:{debt:0,wages:0,rating:1,reserves:0},def:null,score:3}
+      ],
+      reflect:['When accountability work finally succeeds, what is the most valuable thing to do with the information?','How does your ten-year arc compare with the arc of Tavira\'s debt crisis — and what does that say about the pace of accountability?']
+    }
+  }
+}
+]; // end PHASES array
+
+// ── TOURISM CHART ─────────────────────────────────────────────────────────────
+const TOURISM=[
+  {y:2010,v:800},{y:2011,v:950},{y:2012,v:1100},{y:2013,v:1350},
+  {y:2014,v:1550},{y:2015,v:1700},{y:2016,v:1820},{y:2017,v:1950},
+  {y:2018,v:2050},{y:2019,v:2100},{y:2020,v:340},{y:2021,v:680},
+  {y:2022,v:1100},{y:2023,v:1480},{y:2024,v:1780}
+];
+function tourismChart(fromY,toY,note){
+  const pts=TOURISM.filter(d=>d.y>=fromY&&d.y<=toY);
+  if(!pts.length)return'';
+  const W=460,H=90,PAD={l:30,r:10,t:12,b:28};
+  const maxV=2500;
+  const xs=pts.map(d=>{
+    const span=toY-fromY||1;
+    return PAD.l+((d.y-fromY)/span)*(W-PAD.l-PAD.r);
+  });
+  const ys=pts.map(d=>PAD.t+(1-d.v/maxV)*(H-PAD.t-PAD.b));
+  const area=`M${xs[0]},${H-PAD.b} `+xs.map((x,i)=>`L${x},${ys[i]}`).join(' ')+` L${xs[xs.length-1]},${H-PAD.b} Z`;
+  const line=xs.map((x,i)=>(i===0?`M${x},${ys[i]}`:`L${x},${ys[i]}`)).join(' ');
+  const gridLines=[500,1000,1500,2000].map(v=>{
+    const gy=PAD.t+(1-v/maxV)*(H-PAD.t-PAD.b);
+    return`<line x1="${PAD.l}" y1="${gy}" x2="${W-PAD.r}" y2="${gy}" stroke="rgba(255,255,255,.07)" stroke-width="1"/>
+    <text x="${PAD.l-3}" y="${gy+3}" text-anchor="end" font-size="7" fill="rgba(255,255,255,.3)">${v>=1000?(v/1000)+'k':v}</text>`;
+  }).join('');
+  const yearLabels=pts.filter((_,i)=>i===0||i===pts.length-1||pts[i].y%2===0).map((d,_,arr)=>{
+    const idx=pts.indexOf(d);
+    return`<text x="${xs[idx]}" y="${H-PAD.b+14}" text-anchor="middle" font-size="8" fill="rgba(255,255,255,.4)">${d.y}</text>`;
+  }).join('');
+  return`<div style="background:#1a2744;border-radius:7px;padding:.9rem 1rem .6rem;margin:.8rem 0">
+  <div style="font-size:.68rem;font-family:sans-serif;text-transform:uppercase;letter-spacing:.09em;color:rgba(255,255,255,.4);margin-bottom:.5rem">Tourism Arrivals (thousands) — ${note}</div>
+  <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px">
+    ${gridLines}
+    <path d="${area}" fill="rgba(44,125,107,.35)"/>
+    <path d="${line}" fill="none" stroke="#2a7d6b" stroke-width="2"/>
+    ${yearLabels}
+  </svg>
+  </div>`;
+}
+
+// ── PHASE_RESERVES (index 0 pad, 1-7 = phases) ───────────────────────────────
+const PHASE_RESERVES=[0, 0, 0.3, -0.2, -1.4, -1.0, -0.3, 0.7];
+
+// ── GAME STATE ────────────────────────────────────────────────────────────────
+const S={
+  screen:'prologue',role:null,phase:0,decisions:[],
+  ind:{debt:52,wages:100,rating:RATING_START,reserves:4.2},
+  deferred:new Set(),score:0,notes:{},
+  maxPhaseReached:0,reviewingFromOutcome:false
+};
+
+// ── UTILITIES ─────────────────────────────────────────────────────────────────
+function scrollTop(){window.scrollTo({top:0,behavior:'smooth'})}
+function indClass(k,v){
+  if(k==='debt')return v>80?'bad':v>65?'warn':'ok';
+  if(k==='wages')return v>120?'bad':v>108?'warn':'ok';
+  if(k==='rating')return v<3?'bad':v<6?'warn':'ok';
+  if(k==='reserves')return v<1.5?'bad':v<3.0?'warn':'ok';
+}
+function renderDots(n){
+  const c=document.getElementById('dots');if(!c)return;
+  c.innerHTML=Array.from({length:7},(_,i)=>
+    `<div class="dot${i<n?' done':''}${i===n-1?' now':''}"></div>`).join('');
+}
+function renderDashboard(){
+  const d=S.ind.debt,w=S.ind.wages,r=S.ind.rating,res=S.ind.reserves;
+  const dc=indClass('debt',d),wc=indClass('wages',w),rc=indClass('rating',r),resc=indClass('reserves',res);
+  const rPct=Math.min(100,Math.round(r/14*100));
+  const dPct=Math.min(100,Math.round(d/120*100));
+  const wPct=Math.min(100,Math.round((w-70)/80*100));
+  const resPct=Math.min(100,Math.round(res/6*100));
+  const resVal=(Math.round(res*10)/10).toFixed(1);
+  const el=document.getElementById('dashboard');if(!el)return;
+  el.innerHTML=`<div class="dash-title">Tavira — Economic Dashboard</div>
+  <div class="dash-grid">
+    <div class="dash-item"><div class="dash-label">Public Debt</div>
+      <div class="dash-value ${dc}">${Math.round(d)}%</div>
+      <div class="dash-sublabel">of GDP</div>
+      <div class="dash-bar-bg"><div class="dash-bar-fill ${dc}" style="width:${dPct}%"></div></div></div>
+    <div class="dash-item"><div class="dash-label">Wage Index</div>
+      <div class="dash-value ${wc}">${Math.round(w)}</div>
+      <div class="dash-sublabel">base 100</div>
+      <div class="dash-bar-bg"><div class="dash-bar-fill ${wc}" style="width:${wPct}%"></div></div></div>
+    <div class="dash-item"><div class="dash-label">Credit Rating</div>
+      <div class="dash-value ${rc}">${RATINGS[Math.max(0,Math.min(14,r))]}</div>
+      <div class="dash-sublabel">sovereign</div>
+      <div class="dash-bar-bg"><div class="dash-bar-fill ${rc}" style="width:${rPct}%"></div></div></div>
+    <div class="dash-item"><div class="dash-label">FX Reserves</div>
+      <div class="dash-value ${resc}">${resVal}</div>
+      <div class="dash-sublabel">months import cover</div>
+      <div class="dash-bar-bg"><div class="dash-bar-fill ${resc}" style="width:${resPct}%"></div></div></div>
+  </div>`;
+}
+
+// tipify — glossary tooltips (placeholder technique to avoid regex nesting)
+function tipify(html){
+  const PH=[];
+  html=html.replace(/<[^>]+>/g,m=>{PH.push(m);return`\x00${PH.length-1}\x00`;});
+  const keys=Object.keys(GLOSS).sort((a,b)=>b.length-a.length);
+  keys.forEach(k=>{
+    const esc=k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    const rx=new RegExp(`(?<!<[^>]*)(${esc})(?![^<]*>)`,'gi');
+    let first=true;
+    html=html.replace(rx,m=>{
+      if(!first)return m;first=false;
+      return`<span class="tip">${m}<span class="tip-box">${GLOSS[k]}</span></span>`;
+    });
+  });
+  html=html.replace(/\x00(\d+)\x00/g,(_,i)=>PH[i]);
+  return html;
+}
+
+// ── NOTES ─────────────────────────────────────────────────────────────────────
+function toggleNotes(){
+  const p=document.getElementById('notes-panel');
+  const b=document.getElementById('notes-btn');
+  const open=p.classList.toggle('open');
+  b.classList.toggle('active',open);
+  if(open)renderNotes();
+}
+function saveNote(ph,val){S.notes[ph]=val;}
+function renderNotes(){
+  const body=document.getElementById('notes-body');
+  if(!body)return;
+  if(S.maxPhaseReached===0){body.innerHTML='<p class="notes-empty">Notes will appear here as you progress through each round.</p>';return;}
+  let html='';
+  for(let i=1;i<=S.maxPhaseReached;i++){
+    const ph=PHASES[i-1];
+    html+=`<div class="notes-round">
+      <div class="notes-round-label">Phase ${i} — ${ph.name}</div>
+      <textarea placeholder="Your notes for this phase…" oninput="saveNote(${i},this.value)">${S.notes[i]||''}</textarea>
+    </div>`;
+  }
+  html+=`<p class="notes-hint">Notes are saved as you type and remain available throughout your session.</p>`;
+  body.innerHTML=html;
+}
+
+// ── SCREENS ───────────────────────────────────────────────────────────────────
+function reset(){
+  S.screen='prologue';S.role=null;S.phase=0;S.decisions=[];
+  S.ind={debt:52,wages:100,rating:RATING_START,reserves:4.2};
+  S.deferred=new Set();S.score=0;S.notes={};
+  S.maxPhaseReached=0;S.reviewingFromOutcome=false;
+  showPrologue();renderDots(0);
+  const ib=document.getElementById('ibar');if(ib)ib.style.display='none';
+}
+
+function showPrologue(){
+  S.screen='prologue';
+  const m=document.getElementById('main');
+  m.innerHTML=`
+  <div class="card">
+    <div class="sub">Simulation</div>
+    <h2>Tavira &mdash; The Infrastructure Wager</h2>
+    <div class="years">A sovereign debt simulation · 2010–2025</div>
+    <p>Tavira is a mid-income East African country. It has a diversified economy — tea, tourism, remittances — but a chronic infrastructure deficit. In 2013, it made a bet: a $2.8 billion railway financed by China EXIM Bank would unlock the interior and transform export competitiveness.</p>
+    <p>The bet was rational. The projections were optimistic. The consequences are still unfolding.</p>
+    <p>Over seven phases spanning 2010 to 2025, you will navigate Tavira's infrastructure wager through the eyes of one participant — from the Treasury Secretary to a smallholder tea farmer to a civil society advocate. Each phase presents a decision with real consequences for Tavira's debt, its people, and its institutions.</p>
+    <p style="background:#f0ede8;border-radius:6px;padding:.75rem 1rem;font-size:.85rem;border-left:3px solid #c8962d;margin-top:1rem">&#128221; <strong>Note-taking:</strong> Use the <strong>Notes</strong> button in the upper-right corner to record your thinking at each phase. Notes persist throughout your session.</p>
+    <button class="btn" onclick="showRoles()">Choose your role &rarr;</button>
+  </div>
+  <div class="card" style="font-size:.85rem;color:var(--muted)">
+    <div class="sub">How Tavira differs from Varundi</div>
+    <p>Varundi (the companion simulation) is a mineral monoculture — a copper-dependent economy where the central lesson is commodity risk and the illusion of resource wealth. Tavira is more structurally diverse, but diversity does not equal resilience when debt is mismanaged.</p>
+    <p>In Tavira, the central lessons are: the gap between infrastructure promise and infrastructure performance; how fiscal devolution creates accountability complexity; how tourism and soft commodity dependence creates its own vulnerability; and how civil society and institutional transparency interact with debt sustainability over a decade.</p>
+  </div>`;
+}
+
+function showRoles(){
+  S.screen='roles';
+  const m=document.getElementById('main');
+  let cards=Object.entries(ROLES).map(([k,r])=>`
+    <div class="rcard" onclick="pickRole('${k}')" style="border-color:${r.color};background:${r.bg}">
+      <div class="rtag" style="background:${r.color};color:#fff">${r.name}</div>
+      <div class="rdesc">${r.desc}</div>
+    </div>`).join('');
+  m.innerHTML=`<div class="card"><h2>Choose Your Role</h2>
+    <p style="color:var(--muted);font-size:.88rem;margin-top:.4rem">Each role offers a different vantage point on the same crisis. The debt numbers on the dashboard reflect Tavira's national position — your decisions shape how that unfolds.</p>
+    <div class="rgrid">${cards}</div>
+  </div>`;
+}
+
+function pickRole(k){
+  S.role=k;
+  showPhase(1);
+}
+
+function goBack(){
+  if(S.phase<=1){showRoles();return;}
+  showPhase(S.phase-1);
+}
+
+function reviewPhase(n){S.reviewingFromOutcome=true;showPhase(n);scrollTop();}
+function returnToOutcome(){S.reviewingFromOutcome=false;showOutcome();scrollTop();}
+
+function showPhase(n){
+  S.screen='phase';S.phase=n;
+  if(n>S.maxPhaseReached){
+    S.ind.reserves=Math.max(0,S.ind.reserves+(PHASE_RESERVES[n]||0));
+    S.maxPhaseReached=n;
+  }
+  renderDots(n);renderDashboard();
+  const ph=PHASES[n-1];
+  const rd=ph.roles[S.role];
+  const prevDec=S.decisions.find(d=>d.phase===n);
+  const m=document.getElementById('main');
+
+  // deferred alerts
+  let defAlerts='';
+  if(n>1){
+    const triggered=[];
+    S.decisions.forEach(d=>{
+      if(d.def&&!S.deferred.has(d.def)){
+        const info=DEF[d.def];
+        if(info){
+          if((d.phase<=2&&n===3)||(d.phase<=4&&n===5)||(d.phase<=6&&n===7)){
+            triggered.push(d.def);
+            defAlerts+=`<div class="defalert"><div class="dlabel">&#9888; Consequence: ${info.label}</div>${info.text}</div>`;
+          }
+        }
+      }
+    });
+    triggered.forEach(k=>S.deferred.add(k));
+  }
+
+  // chart for certain phases
+  let chartHtml='';
+  if(n===4||n===5)chartHtml=tourismChart(2015,2022,'COVID collapse');
+  else if(n===7)chartHtml=tourismChart(2010,2024,'Full cycle');
+
+  const backBtnHtml=S.reviewingFromOutcome
+    ?`<button class="back-btn" onclick="returnToOutcome()">Return to outcome</button>`
+    :`<button class="back-btn" onclick="goBack()">Back</button>`;
+
+  // build options
+  let optsHtml='';
+  if(prevDec){
+    const chosen=rd.options.find(o=>o.id===prevDec.id);
+    optsHtml=`<div class="slabel dec">Your Decision</div>
+    <div class="opts">${rd.options.map(o=>{
+      const sel=o.id===prevDec.id;
+      return`<button class="opt${sel?' chosen':''}" style="${sel?`border-color:${ROLES[S.role].color};opacity:1`:'opacity:.45'}" disabled>
+        <span class="letter">${o.id}</span><span class="lbl">${o.lbl}</span>
+        <div class="odesc">${o.desc}</div>
+      </button>`;
+    }).join('')}</div>
+    <div class="cbox show"><div class="clabel">What happened</div>${tipify(chosen.conseq)}</div>`;
+  } else if(!S.reviewingFromOutcome){
+    optsHtml=`<div class="slabel dec">Your Decision</div>
+    <div class="opts">${rd.options.map(o=>`
+      <button class="opt" onclick="choose(${n},'${o.id}')">
+        <span class="letter">${o.id}</span><span class="lbl">${tipify(o.lbl)}</span>
+        <div class="odesc">${tipify(o.desc)}</div>
+      </button>`).join('')}</div>`;
+  }
+
+  const nextBtnHtml=S.reviewingFromOutcome
+    ?`<button class="btn btn-outline" onclick="returnToOutcome()" style="margin-top:1.2rem">← Return to outcome</button>`
+    :(prevDec
+      ?`<button class="btn" onclick="next(${n})" style="margin-top:1.2rem">${n<7?'Next phase →':'See your outcome'}</button>`
+      :'');
+
+  m.innerHTML=`
+  <div id="dashboard" class="dashboard"></div>
+  ${backBtnHtml}
+  <div class="card">
+    <div class="sub">Phase ${n} of 7</div>
+    <h2>${ph.name}</h2>
+    <div class="years">${ph.years}</div>
+    ${defAlerts}
+    <div class="slabel world">Global &amp; National Context</div>
+    <p>${tipify(ph.world)}</p>
+    ${chartHtml}
+    <div class="slabel brief" style="color:${ROLES[S.role].color};border-color:${ROLES[S.role].color};margin-top:1.2rem">
+      Your Brief — ${ROLES[S.role].name}</div>
+    <p>${tipify(rd.brief)}</p>
+    ${optsHtml}
+    ${nextBtnHtml}
+  </div>`;
+  renderDashboard();
+}
+
+function choose(n,id){
+  const ph=PHASES[n-1];
+  const rd=ph.roles[S.role];
+  const opt=rd.options.find(o=>o.id===id);
+  // apply indicators
+  S.ind.debt=Math.max(0,S.ind.debt+(opt.ind.debt||0));
+  S.ind.wages=Math.max(50,S.ind.wages+(opt.ind.wages||0));
+  S.ind.rating=Math.max(0,Math.min(14,S.ind.rating+(opt.ind.rating||0)));
+  S.ind.reserves=Math.max(0,S.ind.reserves+(opt.ind.reserves||0));
+  S.score+=(opt.score||0);
+  S.decisions=S.decisions.filter(d=>d.phase!==n);
+  S.decisions.push({phase:n,id:id,lbl:opt.lbl,def:opt.def||null});
+  showPhase(n);
+}
+
+function next(n){
+  if(n<7){showPhase(n+1);scrollTop();}
+  else{showOutcome();scrollTop();}
+}
+
+// ── OUTCOME ───────────────────────────────────────────────────────────────────
+function showOutcome(){
+  S.screen='outcome';S.reviewingFromOutcome=false;
+  renderDots(8);
+  const ib=document.getElementById('ibar');if(ib)ib.style.display='none';
+  const d=S.ind.debt,r=S.ind.rating,res=S.ind.reserves;
+  const rName=RATINGS[Math.max(0,Math.min(14,r))];
+  const role=ROLES[S.role];
+
+  // overall outcome tier
+  let tier,tClass,tMsg;
+  const maxScore=21;
+  const pct=S.score/maxScore;
+  if(pct>=0.75){tier='Navigated';tClass='ok';tMsg='Tavira\'s trajectory bent toward sustainability. Not through luck, but through decisions that prioritised transparency, institutional integrity, and long-term resilience over short-term convenience.';}
+  else if(pct>=0.45){tier='Managed';tClass='warn';tMsg='Tavira survived the infrastructure wager — but only just. Some decisions built resilience; others deepened the spiral. The outcome is fragile stability, not transformation.';}
+  else{tier='Overwhelmed';tClass='bad';tMsg='The accumulation of deferred problems, optimistic narratives, and missed opportunities for accountability produced a deeper crisis than necessary. Tavira\'s institutions struggled to adapt.';}
+
+  // role-specific outcomes
+  const roleOutcomes={
+    treasury:{
+      high:'Your fiscal discipline — even when politically uncomfortable — gave Tavira the buffers to navigate shocks. Debt restructuring was less costly because the starting position was less catastrophic.',
+      mid:'Mixed decisions left Tavira with partial buffers. Some shocks were absorbed; others amplified existing fragilities. The restructuring was necessary but not catastrophic.',
+      low:'The accumulation of pro-cyclical decisions — wage increases in booms, optimistic borrowing plans — made Tavira\'s fiscal position far more vulnerable than necessary when shocks arrived.'
+    },
+    imf_chief:{
+      high:'Early, honest engagement — including public risk warnings — built credibility with markets and civil society. The IMF\'s role in Tavira will be remembered as a model of constructive accountability.',
+      mid:'The IMF\'s mixed signals — firm in some moments, deferential in others — left Tavira without the institutional anchor it needed during critical decision windows.',
+      low:'The IMF\'s preference for managing bilateral relationships over clear public risk assessment delayed the reckoning. When the crisis arrived, the Fund\'s credibility was partial.'
+    },
+    tea_farmer:{
+      high:'Through cooperative organisation, value addition, and strategic diversification, you built a farm business resilient to the shocks that decimated less-prepared smallholders.',
+      mid:'A mixed record — some good decisions insulated you from the worst shocks, others left you exposed. You survived, but the decade was harder than it needed to be.',
+      low:'Without sufficient diversification or collective organisation, your farm absorbed the full force of commodity price swings, infrastructure disappointments, and austerity-driven service cuts.'
+    },
+    county_governor:{
+      high:'You used constitutional protections wisely, invested in own-source revenue, and maintained transparency. Your county became a model of sub-national fiscal management under national crisis.',
+      mid:'Some good instincts on revenue diversification and constitutional protection were offset by deferred problems and missed opportunities for proactive disclosure.',
+      low:'The reliance on national transfers without diversification, combined with deferred fiscal problems, left your county facing a crisis within a crisis when national austerity arrived.'
+    },
+    ncr_director:{
+      high:'The difficult decision to be honest about traffic projections — at personal cost — created the conditions for an eventual honest renegotiation. Your integrity became an institutional asset.',
+      mid:'Some transparency, some narrative management. The project\'s eventual outcome was better than the worst case, but the period of managed optimism delayed the honest reckoning.',
+      low:'The consistent choice to manage the narrative over disclose the data compounded the NCR\'s problems at every stage. Each deferral made the eventual accounting more painful.'
+    },
+    civil_advocate:{
+      high:'Ten years of sustained, strategic accountability work — coalitions, legal challenges, shadow analyses — produced genuine institutional change. Transparency in Tavira\'s infrastructure sector is structurally better.',
+      mid:'Your work created accountability pressure and important precedents, but strategic choices that preserved your organisation over systemic change meant some windows were missed.',
+      low:'Short-term tactical choices — publishing before verifying, joining flawed commissions without conditions, waiting for political change — reduced the cumulative impact of your work.'
+    }
+  };
+  const ro=roleOutcomes[S.role];
+  const roText=pct>=0.65?ro.high:pct>=0.40?ro.mid:ro.low;
+
+  // reflection questions
+  const reflectQs=[];
+  S.decisions.forEach(d=>{
+    const ph=PHASES[d.phase-1];
+    const rqs=ph.roles[S.role].reflect;
+    if(rqs)rqs.forEach(q=>reflectQs.push(q));
+  });
+  const reflectHtml=reflectQs.slice(0,4).map((q,i)=>`
+    <div class="reflect-q">
+      <label>${q}</label>
+      <textarea placeholder="Your reflection…" rows="2"></textarea>
+    </div>`).join('');
+
+  // decision trail
+  const trail=S.decisions.map(d=>{
+    const ph=PHASES[d.phase-1];
+    return`<div class="titem clickable" onclick="reviewPhase(${d.phase})">
+      <span class="tphase">Phase ${d.phase} — ${ph.name}:</span>
+      <span>${d.lbl}</span>
+      <span class="treview">&#8599; review</span>
+    </div>`;
+  }).join('');
+
+  const m=document.getElementById('main');
+  m.innerHTML=`
+  <div id="dashboard" class="dashboard"></div>
+  <div class="card">
+    <div class="sub">Outcome — ${role.name}</div>
+    <h2 style="color:var(--${tClass==='ok'?'teal':tClass==='warn'?'gold':'burg'})">${tier}</h2>
+    <p style="margin-top:.5rem">${tMsg}</p>
+    <p style="margin-top:.7rem;font-style:italic;font-size:.9rem">${roText}</p>
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:1.2rem;font-size:.85rem">
+      <span>Final debt: <strong>${Math.round(d)}% of GDP</strong></span>
+      <span>Rating: <strong>${rName}</strong></span>
+      <span>FX reserves: <strong>${(Math.round(res*10)/10).toFixed(1)} months</strong></span>
+    </div>
+  </div>
+  <div class="trail"><div class="tlabel">Your Decision Trail — click to review</div>${trail}</div>
+  <div class="reflection-card">
+    <h3>Reflection Questions</h3>
+    ${reflectHtml}
+  </div>
+  <div style="text-align:center;margin-bottom:2rem">
+    <button class="btn" onclick="reset()">Start again</button>
+  </div>`;
+  renderDashboard();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+showPrologue();
+</script>
+</body>
+</html>
